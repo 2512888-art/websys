@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>숙명여대 국가근로장학생 선발 시스템 - 학생 로그인</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', 'Arial', sans-serif;
+            background-color: #f8fafc; /* soft background */
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* header removed per user request */
+
+        /* ===== 메인 컨텐츠 영역 ===== */
+        .main-content {
+            display: flex;
+            flex: 1;
+            gap: 20px;
+            padding: 30px;
+            max-width: 900px;
+            margin: 60px auto 40px auto;
+            width: 100%;
+            justify-content: center;
+        }
+
+        /* form wrapper constrains inputs and buttons to same width */
+        .form-wrapper {
+            width: 100%;
+            max-width: 520px;
+        }
+
+        /* ===== 좌측 로그인 영역 ===== */
+        .login-container {
+            flex: 1;
+            background-color: #ffffff;
+            border: 2px solid #003366; /* navy border */
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 6px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+        }
+
+        .login-container h1 {
+            font-size: 36px;
+            font-weight: 900;
+            text-align: center;
+            margin-bottom: 28px;
+            color: #003366;
+            line-height: 1.1;
+            letter-spacing: -0.4px;
+        }
+
+        .form-group {
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 14px 12px;
+            border: 1px solid #999;
+            font-size: 14px;
+            font-family: 'Noto Sans KR', 'Arial', sans-serif;
+            background-color: #fff;
+            color: #333;
+        }
+
+        .form-group input::placeholder {
+            color: #999;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #000;
+            box-shadow: inset 0 0 3px rgba(0, 0, 0, 0.1);
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 14px 12px;
+            background-color: #fff;
+            border: 1px solid #999;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 30px;
+            transition: all 0.2s ease;
+            font-family: 'Noto Sans KR', 'Arial', sans-serif;
+            color: #000;
+        }
+
+        .login-btn:hover {
+            background-color: #f0f0f0;
+            border-color: #000;
+        }
+
+        .login-btn:active {
+            background-color: #e0e0e0;
+        }
+
+        .sub-buttons {
+            display: flex;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .sub-btn {
+            flex: 1 1 50%;
+            padding: 12px 16px;
+            background-color: #e6f0fa; /* soft blue */
+            border: 1px solid #cfe3f8;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            font-family: 'Noto Sans KR', 'Arial', sans-serif;
+            color: #003366;
+        }
+
+        .sub-btn:hover {
+            background-color: #f0f0f0;
+            border-color: #000;
+        }
+
+        .sub-btn:active {
+            background-color: #e0e0e0;
+        }
+
+        /* info-container removed per user request */
+
+        /* ===== 반응형 디자인 ===== */
+        @media (max-width: 1024px) {
+            .main-content {
+                flex-direction: column;
+                gap: 20px;
+                padding: 20px;
+            }
+
+            .login-container {
+                flex: 1;
+                width: 100%;
+            }
+
+            /* header removed */
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 0;
+            }
+
+            /* header removed */
+
+            .login-container {
+                padding: 30px 20px;
+            }
+
+            .login-container h1 {
+                font-size: 18px;
+                margin-bottom: 30px;
+            }
+
+            /* info-container removed */
+
+            .main-content {
+                padding: 15px;
+                gap: 15px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            /* header removed */
+
+            .login-container {
+                padding: 20px 16px;
+            }
+
+            .login-container h1 {
+                font-size: 16px;
+                margin-bottom: 20px;
+            }
+
+            .form-group input,
+            .login-btn,
+            .sub-btn {
+                padding: 12px 10px;
+                font-size: 12px;
+            }
+
+            /* info-container removed */
+
+            .sub-buttons {
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 상단 네비게이션 헤더 제거 per user request -->
+
+    <!-- 메인 컨텐츠 영역 -->
+    <div class="main-content">
+        <!-- 좌측 로그인 구역 -->
+        <div class="login-container">
+            <h1>숙명여대 국가근로장학생 선발 시스템</h1>
+
+            <div class="form-wrapper">
+                <form id="login-form" onsubmit="handleLogin(event)">
+                    <div class="form-group">
+                        <input 
+                            type="email" 
+                            id="email" 
+                            placeholder="EMAIL" 
+                            required
+                            autocomplete="off"
+                        />
+                    </div>
+
+                    <div class="form-group">
+                        <input 
+                            type="password" 
+                            id="password" 
+                            placeholder="PASSWORD" 
+                            required
+                            autocomplete="off"
+                        />
+                    </div>
+
+                    <button type="submit" class="login-btn">로그인</button>
+                </form>
+
+                <div class="sub-buttons">
+                    <button class="sub-btn" type="button" onclick="goToStaffLogin()">교직원로그인</button>
+                    <button class="sub-btn" type="button" onclick="goToSignup()">회원가입</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 오른쪽 설명 박스 제거 per user request -->
+    </div>
+
+    <!-- Firebase SDK (compat) -->
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+
+    <script>
+        // ===== Firebase 초기화 =====
+        const firebaseConfig = {
+            apiKey: "AIzaSyA2GmvQsdcUOPCBYGJIZeAb_5jrPyGVDbw",
+            authDomain: "websys-5c127.firebaseapp.com",
+            projectId: "websys-5c127",
+            storageBucket: "websys-5c127.firebasestorage.app",
+            messagingSenderId: "424465597614",
+            appId: "1:424465597614:web:e7b29828a05a38c97e593f"
+        };
+        try { firebase.initializeApp(firebaseConfig); } catch(e) {}
+        const db = firebase.firestore();
+
+        // ===== 세션 저장 (로그인 후 다른 페이지에서 활용) =====
+        function saveSession(userData) {
+            const session = {
+                studentId:  userData.studentId,
+                email:      userData.email,
+                name:       userData.name,
+                department: userData.department,
+                grade:      userData.grade,
+                phone:      userData.phone,
+                address:    userData.address
+            };
+            sessionStorage.setItem('studentUser', JSON.stringify(session));
+        }
+
+        // ===== 로그인 처리 =====
+        async function handleLogin(event) {
+            event.preventDefault();
+
+            const emailVal    = document.getElementById('email').value.trim();
+            const passwordVal = document.getElementById('password').value.trim();
+            const loginBtn    = document.querySelector('button[type="submit"], .login-btn') || null;
+
+            if (!emailVal || !passwordVal) {
+                showLoginError('이메일과 비밀번호를 모두 입력해주세요.');
+                return;
+            }
+
+            if (loginBtn) { loginBtn.disabled = true; loginBtn.textContent = '로그인 중...'; }
+
+            // 1순위: localStorage에서 가입된 계정 확인
+            const users = JSON.parse(localStorage.getItem('local_users') || '[]');
+            const localUser = users.find(u => u.email === emailVal && u.password === passwordVal);
+
+            if (localUser) {
+                saveSession(localUser);
+                showLoginSuccess(localUser.name);
+                setTimeout(() => { window.location.href = './학생main.html'; }, 1000);
+                return;
+            }
+
+            // 2순위: Firestore에서 확인 (30초 타임아웃)
+            try {
+                const queryTimeout = new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error('TIMEOUT')), 30000)
+                );
+                const snapshot = await Promise.race([
+                    db.collection('users')
+                      .where('email', '==', emailVal)
+                      .where('password', '==', passwordVal)
+                      .get(),
+                    queryTimeout
+                ]);
+
+                if (!snapshot.empty) {
+                    const userData = snapshot.docs[0].data();
+                    saveSession(userData);
+                    showLoginSuccess(userData.name);
+                    setTimeout(() => { window.location.href = './학생main.html'; }, 1000);
+                    return;
+                }
+
+                // Firestore에도 없으면 로그인 실패
+                showLoginError('이메일 또는 비밀번호가 올바르지 않습니다.');
+            } catch (e) {
+                console.warn('Firebase 로그인 조회 실패:', e.message);
+                // Firebase 연결 실패 + localStorage에도 없음
+                showLoginError('로그인 정보를 확인할 수 없습니다. 네트워크를 확인하거나 다시 시도해주세요.');
+            } finally {
+                if (loginBtn) { loginBtn.disabled = false; loginBtn.textContent = '로그인'; }
+            }
+        }
+
+        function showLoginSuccess(name) {
+            showLoginMsg(`✓ ${name || ''}님, 로그인 성공!`, '#10b981');
+        }
+        function showLoginError(msg) {
+            showLoginMsg(msg, '#ef4444');
+            document.getElementById('password').value = '';
+            document.getElementById('password').focus();
+        }
+        function showLoginMsg(msg, color) {
+            let el = document.getElementById('login-msg');
+            if (!el) {
+                el = document.createElement('p');
+                el.id = 'login-msg';
+                el.style.cssText = 'font-size:13px;font-weight:600;margin-top:8px;text-align:center;';
+                const form = document.querySelector('form') || document.body;
+                form.appendChild(el);
+            }
+            el.style.color = color;
+            el.textContent = msg;
+        }
+
+        // ===== 이미 로그인된 세션 확인 =====
+        window.addEventListener('DOMContentLoaded', () => {
+            const session = sessionStorage.getItem('studentUser');
+            if (session) {
+                window.location.href = './학생main.html';
+                return;
+            }
+            document.getElementById('email').focus();
+        });
+
+        // ===== 네비게이션 =====
+        function goToStaffLogin() { window.location.href = '../교직원/교직원로그인.html'; }
+        function goToSignup()      { window.location.href = './회원가입.html'; }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>학생 대시보드 - 숙명여대 국가근로장학생 선발 시스템</title>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Noto Sans KR', system-ui, sans-serif; background: #f1f5f9; color: #334155; min-height: 100vh; display: flex; flex-direction: column; }
+
+        /* ── HEADER ── */
+        .gnb {
+            background: linear-gradient(135deg, #002244 0%, #003a6e 100%);
+            color: #fff;
+            padding: 0 28px;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 16px rgba(0,34,68,.22);
+        }
+        .gnb-logo {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: .3px;
+            cursor: pointer;
+            user-select: none;
+            transition: opacity .2s;
+            line-height: 1.3;
+        }
+        .gnb-logo span { display: block; font-size: 11px; font-weight: 400; opacity: .75; margin-top: 1px; }
+        .gnb-logo:hover { opacity: .82; }
+        .gnb-right { display: flex; align-items: center; gap: 20px; }
+        .gnb-user { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+        .gnb-name { font-weight: 700; color: #e0f0ff; }
+        .gnb-logout {
+            background: rgba(255,255,255,.14);
+            border: 1px solid rgba(255,255,255,.22);
+            color: #fff;
+            padding: 5px 14px;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background .18s;
+        }
+        .gnb-logout:hover { background: rgba(255,255,255,.26); }
+
+        /* ── NOTIFICATION BELL ── */
+        .notif-wrap { position: relative; cursor: pointer; }
+        .notif-icon { font-size: 22px; display: flex; align-items: center; transition: transform .2s; }
+        .notif-icon:hover { transform: scale(1.12); }
+        .notif-badge {
+            position: absolute;
+            top: -6px; right: -8px;
+            min-width: 18px; height: 18px;
+            background: #ef4444;
+            color: #fff;
+            border-radius: 999px;
+            font-size: 10px;
+            font-weight: 800;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 0 4px;
+            border: 2px solid #002244;
+            pointer-events: none;
+        }
+        .notif-badge.show { display: flex; }
+
+        /* ── MAIN GRID ── */
+        .main-wrap { flex: 1; max-width: 1280px; margin: 0 auto; padding: 24px 20px; width: 100%; display: grid; grid-template-columns: 1fr 380px; gap: 20px; align-items: stretch; }
+
+        /* 왼쪽 카드가 오른쪽 컬럼 전체 높이를 채우도록 */
+        #ann-card { display: flex; flex-direction: column; }
+        #ann-body { flex: 1; overflow-y: auto; }
+        .right-col { display: flex; flex-direction: column; gap: 20px; }
+
+        /* ── CARD ── */
+        .card { background: #fff; border: 1px solid #dbeafe; border-radius: 18px; box-shadow: 0 2px 10px rgba(0,51,102,.07); overflow: hidden; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px 14px; border-bottom: 1px solid #e2e8f0; }
+        .card-title { font-size: 15px; font-weight: 800; color: #003366; }
+        .card-meta  { font-size: 12px; color: #94a3b8; }
+        .card-header-right { display: flex; align-items: center; gap: 10px; }
+        .card-plus-btn {
+            width: 32px; height: 32px;
+            display: flex; align-items: center; justify-content: center;
+            background: #eff6ff; border: 1.5px solid #bfdbfe;
+            border-radius: 50%; font-size: 20px; font-weight: 300; color: #003366;
+            cursor: pointer; line-height: 1; transition: transform .5s ease, background .18s, box-shadow .18s;
+            user-select: none; flex-shrink: 0;
+        }
+        .card-plus-btn:hover {
+            transform: rotate(360deg);
+            background: #003366; color: #fff; border-color: #003366;
+            box-shadow: 0 4px 12px rgba(0,51,102,.25);
+        }
+
+        /* ── HYBRID TABLE (flex-row) ── */
+        .tbl-head, .tbl-row { display: flex; align-items: center; min-width: 0; }
+        .tbl-head { background: #f0f7ff; border-bottom: 2px solid #dbeafe; }
+        /* 헤더: 모든 고정 컬럼 중앙 정렬 */
+        .tbl-head > * {
+            padding: 10px 12px; font-size: 11px; font-weight: 800; color: #003366;
+            text-transform: uppercase; letter-spacing: .4px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        /* 제목 헤더는 왼쪽 정렬 */
+        .tbl-head .col-title { justify-content: flex-start; }
+        .tbl-row  { border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: background .14s; min-height: 56px; }
+        .tbl-row:hover { background: #f8fbff; }
+        .tbl-row > * { padding: 10px 12px; font-size: 13px; color: #334155; display: flex; align-items: center; }
+
+        /* flex-grow + ellipsis on title */
+        .col-title { flex: 1; min-width: 0; }
+        .col-title-inner { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: #0f172a; display: block; }
+        .col-title-sub   { font-size: 11px; color: #94a3b8; margin-top: 2px; display: block; }
+
+        /* fixed cols — 데이터 셀도 중앙 정렬 */
+        .col-dept   { width: 90px;  flex-shrink: 0; justify-content: center; }
+        .col-dday   { width: 76px;  flex-shrink: 0; justify-content: center; }
+        .col-date   { width: 96px;  flex-shrink: 0; justify-content: center; font-size: 12px; }
+        .col-status { width: 76px;  flex-shrink: 0; justify-content: center; }
+
+        /* application cols */
+        .col-app-read   { width: 62px;  flex-shrink: 0; justify-content: center; }
+        .col-app-status { width: 108px; flex-shrink: 0; justify-content: center; }
+        /* badges for read status */
+        .badge-read   { background: #ede9fe; color: #5b21b6; }
+        .badge-unread { background: #fff7ed; color: #c2410c; }
+
+        /* ── BADGES ── */
+        .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+        .badge-blue    { background: #eff6ff; color: #1d4ed8; }
+        .badge-purple  { background: #ede9fe; color: #5b21b6; }
+        .badge-green   { background: #dcfce7; color: #15803d; }
+        .badge-red     { background: #fee2e2; color: #b91c1c; }
+        .badge-amber   { background: #fef3c7; color: #92400e; }
+        .badge-gray    { background: #f1f5f9; color: #475569; }
+        .badge-dday-today  { background: #fee2e2; color: #dc2626; }
+        .badge-dday-urgent { background: #fff7ed; color: #ea580c; }
+        .badge-dday-normal { background: #eff6ff; color: #2563eb; }
+        .badge-dday-closed { background: #f1f5f9; color: #6b7280; }
+
+        /* ── BUTTONS IN TABLE ── */
+        .cancel-btn {
+            background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca;
+            border-radius: 7px; padding: 5px 10px;
+            font-size: 11px; font-weight: 700; cursor: pointer; transition: all .18s;
+        }
+        .cancel-btn:hover { background: #fecaca; }
+
+
+        /* ── PAGINATION ── */
+        .paging { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+        .paging-info { font-size: 12px; color: #64748b; }
+        .paging-btns { display: flex; gap: 6px; }
+        .paging-btn {
+            padding: 6px 14px; border: 1px solid #cbd5e1; border-radius: 8px;
+            background: #fff; font-size: 12px; font-weight: 700; color: #334155;
+            cursor: pointer; transition: all .16s;
+        }
+        .paging-btn:hover:not(:disabled) { background: #eff6ff; border-color: #003366; color: #003366; }
+        .paging-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+        /* ── MY MENU CARD ── */
+        .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 18px 20px; }
+        .menu-btn {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 6px; padding: 16px 10px;
+            background: #f8fbff; border: 1.5px solid #cfe3f8; border-radius: 14px;
+            cursor: pointer; font-size: 12px; font-weight: 700; color: #003366;
+            transition: all .18s; text-decoration: none; text-align: center;
+        }
+        .menu-btn:hover { background: #eff6ff; border-color: #003366; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,51,102,.1); }
+        .menu-btn .menu-icon { font-size: 22px; }
+        .menu-btn.snowe { background: linear-gradient(135deg, #003366, #1a5fa8); color: #fff; border: none; }
+        .menu-btn.snowe:hover { background: linear-gradient(135deg, #001f3d, #003366); }
+
+        /* ── RIGHT COLUMN ── */
+        .right-col { display: flex; flex-direction: column; gap: 20px; }
+
+        /* ── EMPTY STATE ── */
+        .empty-state { padding: 36px 16px; text-align: center; color: #94a3b8; font-size: 13px; }
+
+        /* ── LOADING ── */
+        .loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 36px; color: #64748b; font-size: 13px; }
+        .spinner { width: 20px; height: 20px; border: 3px solid #e2e8f0; border-top-color: #003366; border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── FOOTER ── */
+        footer { background: linear-gradient(135deg, #002244, #003a6e); color: #fff; padding: 28px 24px; margin-top: auto; }
+        .footer-inner { max-width: 1280px; margin: 0 auto; }
+        .footer-title { font-size: 12px; font-weight: 700; opacity: .6; letter-spacing: .8px; text-transform: uppercase; margin-bottom: 16px; }
+        .footer-sites { display: flex; flex-wrap: wrap; gap: 12px; }
+        .site-link {
+            display: flex; align-items: center; gap: 8px;
+            background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18);
+            border-radius: 10px; padding: 10px 18px;
+            color: #fff; text-decoration: none; font-size: 13px; font-weight: 600;
+            transition: all .18s;
+        }
+        .site-link:hover { background: rgba(255,255,255,.2); transform: translateY(-1px); }
+        .site-link .site-icon { font-size: 18px; }
+        .footer-copy { margin-top: 20px; font-size: 11px; opacity: .45; }
+
+        /* ── LOGOUT MODAL ── */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1000; align-items: center; justify-content: center; }
+        .modal-overlay.show { display: flex; }
+        .modal-box { background: #fff; border-radius: 20px; padding: 32px 28px; width: min(90%, 360px); box-shadow: 0 20px 60px rgba(0,0,0,.25); text-align: center; }
+        .modal-icon { font-size: 40px; margin-bottom: 12px; }
+        .modal-title { font-size: 18px; font-weight: 800; color: #0f172a; margin-bottom: 8px; }
+        .modal-desc  { font-size: 13px; color: #64748b; margin-bottom: 24px; line-height: 1.6; }
+        .modal-btns  { display: flex; gap: 10px; }
+        .modal-btn-confirm { flex: 1; padding: 12px; border-radius: 12px; background: #ef4444; color: #fff; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .18s; }
+        .modal-btn-confirm:hover { background: #dc2626; }
+        .modal-btn-cancel  { flex: 1; padding: 12px; border-radius: 12px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 14px; font-weight: 700; cursor: pointer; transition: background .18s; }
+        .modal-btn-cancel:hover  { background: #e2e8f0; }
+
+        /* ── RESPONSIVE ── */
+        @media (max-width: 900px) {
+            .main-wrap { grid-template-columns: 1fr; }
+            .right-col { flex-direction: row; flex-wrap: wrap; }
+            .right-col .card { flex: 1; min-width: 280px; }
+            .col-dept, .col-date { display: none; }
+        }
+        @media (max-width: 600px) {
+            .gnb { padding: 0 16px; height: 56px; }
+            .gnb-logo { font-size: 13px; }
+            .gnb-name { display: none; }
+            .main-wrap { padding: 14px 12px; }
+            .right-col { flex-direction: column; }
+            .menu-grid { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header class="gnb">
+    <div class="gnb-logo" onclick="window.location.href='./학생main.html'">
+        숙명여대 국가근로장학생 선발 시스템
+        <span>학생 대시보드</span>
+    </div>
+    <div class="gnb-right">
+        <div class="gnb-user">
+            <span class="gnb-name" id="gnb-name">학생</span>
+            <button class="gnb-logout" onclick="openLogoutModal()">로그아웃</button>
+        </div>
+        <div class="notif-wrap" onclick="handleBellClick()" title="알림 센터">
+            <div class="notif-icon">🔔</div>
+            <div class="notif-badge" id="notif-badge">0</div>
+        </div>
+    </div>
+</header>
+
+<!-- ── MAIN GRID ── -->
+<div class="main-wrap">
+
+    <!-- ■ LEFT: 모집 공고 & 지원 -->
+    <div class="card" id="ann-card">
+        <div class="card-header">
+            <span class="card-title">📋 모집 공고 &amp; 지원</span>
+            <div class="card-header-right">
+                <span class="card-meta" id="ann-meta">불러오는 중...</span>
+                <div class="card-plus-btn" onclick="window.location.href='./모집공고목록.html'" title="공고 전체 보기">+</div>
+            </div>
+        </div>
+
+        <!-- 테이블 헤더 -->
+        <div class="tbl-head">
+            <div class="col-title">공고 제목</div>
+            <div class="col-dept">부서</div>
+            <div class="col-dday">D-Day</div>
+            <div class="col-date">마감일</div>
+            <div class="col-status">상태</div>
+        </div>
+
+        <!-- 테이블 바디 -->
+        <div id="ann-body">
+            <div class="loading"><div class="spinner"></div>공고를 불러오는 중입니다...</div>
+        </div>
+
+        <!-- 페이지네이션 -->
+        <div class="paging" id="ann-paging">
+            <span class="paging-info" id="ann-paging-info">전체 0개</span>
+            <div class="paging-btns">
+                <button class="paging-btn" id="ann-prev" onclick="annChangePage(-1)" disabled>← 이전</button>
+                <button class="paging-btn" id="ann-next" onclick="annChangePage(+1)" disabled>다음 →</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ■ RIGHT COLUMN -->
+    <div class="right-col">
+
+        <!-- ■ 나의 MENU -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">👤 나의 MENU</span>
+            </div>
+            <div class="menu-grid">
+                <a class="menu-btn" href="./기본인적사항.html">
+                    <span class="menu-icon">📝</span>기본 인적 사항
+                </a>
+                <a class="menu-btn" href="./지원서보관.html">
+                    <span class="menu-icon">📂</span>지원서 보관함
+                </a>
+                <a class="menu-btn" href="./관심부서설정.html">
+                    <span class="menu-icon">⭐</span>관심부서 설정
+                </a>
+                <a class="menu-btn snowe" href="https://snowe.sookmyung.ac.kr/bbs5/users/login?returnUrl=/bbs5/boards/notice&status=200&code=success#1" target="_blank" rel="noopener">
+                    <span class="menu-icon">🌐</span>SNOWE
+                </a>
+            </div>
+        </div>
+
+        <!-- ■ 지원 내역 (실시간) -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">📌 지원 내역 <span style="font-size:11px;font-weight:600;color:#10b981;margin-left:4px;">● 실시간</span></span>
+                <div class="card-header-right">
+                    <span class="card-meta" id="app-meta">-</span>
+                    <div class="card-plus-btn" onclick="window.location.href='./지원서보관.html'" title="지원 내역 전체 보기">+</div>
+                </div>
+            </div>
+
+            <div class="tbl-head">
+                <div class="col-title">공고제목 / 담당부서</div>
+                <div class="col-app-read">읽음</div>
+                <div class="col-app-status">상태</div>
+            </div>
+
+            <div id="app-body">
+                <div class="loading"><div class="spinner"></div></div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- ── FOOTER ── -->
+<footer>
+    <div class="footer-inner">
+        <div class="footer-title">관련 사이트 이동</div>
+        <div class="footer-sites">
+            <a class="site-link" href="https://snowe.sookmyung.ac.kr/bbs5/users/login?returnUrl=/bbs5/boards/notice&status=200&code=success#1" target="_blank" rel="noopener">
+                <span class="site-icon">📰</span> SNOWE 공지사항
+            </a>
+            <a class="site-link" href="https://smsso.sookmyung.ac.kr/sso/auth?&client_id=EP&response_type=code&state=1739421806789&p_sid=null&rd_c_p=loginparam" target="_blank" rel="noopener">
+                <span class="site-icon">🏫</span> 숙명 포탈
+            </a>
+            <a class="site-link" href="https://www.sookmyung.ac.kr/kr/index.do" target="_blank" rel="noopener">
+                <span class="site-icon">🌸</span> 숙명여대 홈페이지
+            </a>
+        </div>
+        <div class="footer-copy">© 숙명여자대학교 국가근로장학생 선발 시스템</div>
+    </div>
+</footer>
+
+<!-- ── 지원 취소 확인 모달 ── -->
+<div class="modal-overlay" id="app-cancel-modal">
+    <div class="modal-box">
+        <div class="modal-icon">⚠️</div>
+        <div class="modal-title">지원을 취소하시겠습니까?</div>
+        <div class="modal-desc">취소 시 해당 지원서는 <strong>임시 보관함으로 이동</strong>됩니다.<br>이후 임시 보관함에서 재작성·제출하거나 영구 삭제할 수 있습니다.</div>
+        <div class="modal-btns">
+            <button class="modal-btn-confirm" id="app-cancel-confirm-btn">취소 확인</button>
+            <button class="modal-btn-cancel"  onclick="closeAppCancelModal()">돌아가기</button>
+        </div>
+    </div>
+</div>
+
+<!-- ── LOGOUT MODAL ── -->
+<div class="modal-overlay" id="logout-modal">
+    <div class="modal-box">
+        <div class="modal-icon">👋</div>
+        <div class="modal-title">로그아웃 하시겠습니까?</div>
+        <div class="modal-desc">로그아웃 후 로그인 페이지로 이동합니다.<br>진행 중인 작업은 저장 후 종료하세요.</div>
+        <div class="modal-btns">
+            <button class="modal-btn-confirm" onclick="confirmLogout()">확인</button>
+            <button class="modal-btn-cancel"  onclick="closeLogoutModal()">취소</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ── FIREBASE ────────────────────────────────────────────
+const firebaseConfig = {
+    apiKey: 'AIzaSyA2GmvQsdcUOPCBYGJIZeAb_5jrPyGVDbw',
+    authDomain: 'websys-5c127.firebaseapp.com',
+    projectId: 'websys-5c127',
+    storageBucket: 'websys-5c127.firebasestorage.app',
+    messagingSenderId: '424465597614',
+    appId: '1:424465597614:web:e7b29828a05a38c97e593f'
+};
+try { firebase.initializeApp(firebaseConfig); } catch(e) {}
+const db = firebase.firestore();
+
+// ── STATE ────────────────────────────────────────────────
+let studentUser      = null;
+let annAll           = [];   // all active announcements
+let annPage          = 1;
+let notifUnsub       = null; // Firestore onSnapshot unsubscribe (notifications 컬렉션)
+let appUnsub         = null; // Firestore onSnapshot unsubscribe (applications 컬렉션)
+let annUnsub         = null; // Firestore onSnapshot unsubscribe (announcements 실시간 감지용)
+let _fbUnreadCount   = 0;    // Firestore 미읽음 카운트 (onSnapshot에서 갱신)
+let _seenAnnMap      = null; // Map<annId, updatedAt문자열> — 공고 변경 감지용 (null=초기화 전)
+let _seenNotifIds    = null; // Set<docId> — 최초 로드 시 알림 ID 기록, 이후 신규만 push 발송
+
+// ── HELPERS ──────────────────────────────────────────────
+function esc(v) {
+    return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function parseDate(v) {
+    if (!v) return null;
+    if (typeof v.toDate === 'function') return v.toDate();
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? null : d;
+}
+function formatDate(v) {
+    const d = parseDate(v);
+    if (!d) return '-';
+    return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`;
+}
+function getDDayBadge(deadline) {
+    if (!deadline) return '';
+    const dl = parseDate(deadline) ?? new Date(deadline);
+    if (!dl || isNaN(dl.getTime())) return '';
+    dl.setHours(0,0,0,0);
+    const today = new Date(); today.setHours(0,0,0,0);
+    const diff = Math.ceil((dl - today) / 86400000);
+    if (diff < 0)  return '<span class="badge badge-dday-closed">마감</span>';
+    if (diff === 0) return '<span class="badge badge-dday-today">D-Day</span>';
+    if (diff <= 3)  return `<span class="badge badge-dday-urgent">D-${diff}</span>`;
+    return `<span class="badge badge-dday-normal">D-${diff}</span>`;
+}
+function getStatusBadge(deadline, isClosed) {
+    if (isClosed) return '<span class="badge badge-dday-closed">마감</span>';
+    const dl = parseDate(deadline) ?? new Date(deadline);
+    if (!dl || isNaN(dl.getTime())) return '<span class="badge badge-green">모집중</span>';
+    const today = new Date(); today.setHours(0,0,0,0);
+    dl.setHours(0,0,0,0);
+    return dl < today
+        ? '<span class="badge badge-dday-closed">마감</span>'
+        : '<span class="badge badge-green">모집중</span>';
+}
+function getAnnRPP() { return window.innerWidth >= 768 ? 10 : 5; }
+
+// ── 브라우저 푸시 알림 (Notification API) ─────────────────
+/**
+ * 브라우저 알림 권한 요청
+ * - 페이지 로드 직후 1회만 호출 (사용자가 허용/거부하면 이후 자동 스킵)
+ * - HTTPS 또는 localhost에서만 동작 (file:// 프로토콜 제외)
+ */
+async function requestBrowserNotifPermission() {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'default') {
+        try { await Notification.requestPermission(); } catch(e) {}
+    }
+}
+
+/**
+ * 브라우저 시스템 알림 표시
+ * @param {string} title - 알림 제목
+ * @param {string} body  - 알림 본문
+ */
+function showBrowserNotif(title, body) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+        const n = new Notification(title, { body, icon: '/favicon.ico' });
+        // 5초 후 자동 닫기
+        setTimeout(() => n.close(), 5000);
+    } catch(e) {}
+}
+
+// ── LOCAL NOTIFICATION SYSTEM ────────────────────────────
+const LOCAL_NOTIF_KEY = 'student_local_notifications';
+
+function getLocalNotifs() {
+    try { return JSON.parse(localStorage.getItem(LOCAL_NOTIF_KEY) || '[]'); } catch(e) { return []; }
+}
+function saveLocalNotifs(list) {
+    try { localStorage.setItem(LOCAL_NOTIF_KEY, JSON.stringify(list)); } catch(e) {}
+}
+// 관심부서 목록: interested_departments = string[]
+function getFavDepts() {
+    try {
+        const arr = JSON.parse(localStorage.getItem('interested_departments') || '[]');
+        return Array.isArray(arr) ? arr : [];
+    } catch(e) { return []; }
+}
+// 임시저장 지원서: Draft_Applications = {}|[]
+function getDraftApps() {
+    try {
+        const raw = JSON.parse(localStorage.getItem('Draft_Applications') || '{}');
+        return Array.isArray(raw) ? raw : Object.values(raw);
+    } catch(e) { return []; }
+}
+
+// ① 관심부서 신규 공고 알림 생성 (annAll 기반)
+// - 이미 알림이 있는 공고(seenAnnIds)는 건너뜀 → 새로운 공고만 처리
+// - 로컬 알림 저장 + 배지 갱신 + 브라우저 시스템 알림 표시
+function generateAnnNotifications(announcements) {
+    const favs = getFavDepts();
+    if (!favs.length) return;
+    const existing  = getLocalNotifs();
+    const seenAnnIds = new Set(
+        existing.filter(n => n.type === '관심부서').map(n => n.announcementId)
+    );
+    const newNotifs = announcements
+        .filter(({ id, data }) => {
+            if (seenAnnIds.has(id)) return false;
+            const name = data.departmentName || '';
+            return favs.includes(name);          // 저장된 departmentName 그대로 비교
+        })
+        .map(({ id, data }) => {
+            const ts = data.createdAt
+                ? (typeof data.createdAt.toDate === 'function'
+                    ? data.createdAt.toDate().toISOString()
+                    : new Date(data.createdAt).toISOString())
+                : new Date().toISOString();
+            return {
+                id:               `lnotif_ann_${id}`,
+                type:             '관심부서',
+                message:          `[관심부서] ${data.departmentName || '-'}에서 "${data.title || '새 공고'}"를 등록했습니다.`,
+                announcementId:   id,
+                announcementTitle: data.title || '',
+                isRead:           false,
+                createdAt:        ts,
+            };
+        });
+    if (newNotifs.length) {
+        saveLocalNotifs([...newNotifs, ...existing]);
+        updateTotalBadge();
+        // 새 공고마다 브라우저 시스템 알림 발송
+        newNotifs.forEach(n =>
+            showBrowserNotif(`관심부서 새 공고 — ${n.announcementTitle || ''}`, n.message)
+        );
+    }
+}
+
+// ② 마감임박(D-3 이하) 알림 생성 (제출 지원서 + 임시저장 통합)
+function generateDeadlineNotifications(apps) {
+    const today    = new Date(); today.setHours(0,0,0,0);
+    const todayStr = today.toISOString().slice(0, 10); // YYYY-MM-DD
+    const existing  = getLocalNotifs();
+    // _key 기반 중복 방지: 같은 (annId, dday, date) 는 하루 1회만 생성
+    const seenKeys  = new Set(
+        existing.filter(n => n.type === '마감임박' && n._key).map(n => n._key)
+    );
+    const newNotifs = [];
+    for (const app of apps) {
+        const dl = parseDate(app.deadline ?? app.announcementDeadline);
+        if (!dl) continue;
+        const dlDay = new Date(dl); dlDay.setHours(0,0,0,0);
+        const diff  = Math.ceil((dlDay - today) / 86400000);
+        if (diff < 0 || diff > 3) continue;   // D-0 ~ D-3 만
+        const key   = `dl_${app.announcementId || app.id}_${diff}_${todayStr}`;
+        if (seenKeys.has(key)) continue;
+        const title = app.announcementTitle || '공고';
+        newNotifs.push({
+            id:               `lnotif_dl_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+            _key:             key,
+            type:             '마감임박',
+            message:          diff === 0
+                ? `[마감임박] "${title}" 공고가 오늘 마감됩니다.`
+                : `[마감임박] "${title}" 공고 마감까지 D-${diff}일 남았습니다.`,
+            announcementId:   app.announcementId || '',
+            announcementTitle: title,
+            dday:             diff,
+            isRead:           false,
+            createdAt:        new Date().toISOString(),
+        });
+    }
+    if (newNotifs.length) {
+        saveLocalNotifs([...newNotifs, ...existing]);
+        updateTotalBadge();
+    }
+}
+
+// ③ 배지 숫자 갱신 (Firebase 미읽음 + 로컬 미읽음 합산)
+function updateTotalBadge() {
+    const localUnread = getLocalNotifs().filter(n => !n.isRead).length;
+    const total = _fbUnreadCount + localUnread;
+    const badge = document.getElementById('notif-badge');
+    badge.textContent = total > 99 ? '99+' : total;
+    badge.classList.toggle('show', total > 0);
+}
+
+// ── SESSION CHECK ─────────────────────────────────────────
+function initSession() {
+    const raw = sessionStorage.getItem('studentUser');
+    if (!raw) { window.location.href = './학생 로그인.html'; return false; }
+    try {
+        studentUser = JSON.parse(raw);
+        document.getElementById('gnb-name').textContent = `${studentUser.name || '학생'}님`;
+        return true;
+    } catch(e) {
+        window.location.href = './학생 로그인.html';
+        return false;
+    }
+}
+
+// ── ANNOUNCEMENT LOAD ─────────────────────────────────────
+async function loadAnnouncements() {
+    const today = new Date(); today.setHours(0,0,0,0);
+
+    const localDocs = JSON.parse(localStorage.getItem('local_announcements') || '[]')
+        .filter(a => !a.isClosed && !a.isDeleted && new Date(a.deadline) >= today)
+        .map(a => ({ id: a.id, data: a }));
+
+    try {
+        const snap = await db.collection('announcements').get();
+        const fbIds = new Set(snap.docs.map(d => d.id));
+        const fbDocs = snap.docs
+            .map(d => ({ id: d.id, data: d.data() }))
+            .filter(({ data: d }) => !d.isClosed && !d.isDeleted && (() => { const dl = parseDate(d.deadline); return !dl || dl >= today; })());
+        const uniqueLocal = localDocs.filter(d => !fbIds.has(d.id));
+        annAll = [...fbDocs, ...uniqueLocal].sort((a,b) => {
+            const at = a.data.createdAt ? (typeof a.data.createdAt.toMillis==='function' ? a.data.createdAt.toMillis() : new Date(a.data.createdAt).getTime()) : 0;
+            const bt = b.data.createdAt ? (typeof b.data.createdAt.toMillis==='function' ? b.data.createdAt.toMillis() : new Date(b.data.createdAt).getTime()) : 0;
+            return bt - at;
+        });
+    } catch(e) {
+        console.warn('공고 Firebase 실패, 로컬 사용:', e.message);
+        annAll = localDocs;
+    }
+
+    annPage = 1;
+    renderAnnouncements();
+    generateAnnNotifications(annAll);  // 관심부서 신규 공고 알림 생성
+}
+
+function renderAnnouncements() {
+    const rpp     = getAnnRPP();
+    const total   = annAll.length;
+    const maxPage = Math.max(1, Math.ceil(total / rpp));
+    if (annPage > maxPage) annPage = maxPage;
+
+    const start = (annPage - 1) * rpp;
+    const rows  = annAll.slice(start, start + rpp);
+    const body  = document.getElementById('ann-body');
+
+    document.getElementById('ann-meta').textContent = `전체 ${total}개`;
+
+    if (!rows.length) {
+        body.innerHTML = '<div class="empty-state">현재 모집 중인 공고가 없습니다.</div>';
+    } else {
+        body.innerHTML = rows.map(({ id, data }) => `
+            <div class="tbl-row" onclick="window.location.href='./모집공고지원.html?id=${esc(id)}'">
+                <div class="col-title">
+                    <span class="col-title-inner" title="${esc(data.title)}">${esc(data.title || '제목 없음')}</span>
+                    <span class="col-title-sub">${esc(data.workLocation || '')}</span>
+                </div>
+                <div class="col-dept">${esc(data.departmentName || data.department || '-').slice(0,6)}</div>
+                <div class="col-dday">${getDDayBadge(data.deadline)}</div>
+                <div class="col-date">${formatDate(data.deadline)}</div>
+                <div class="col-status">${getStatusBadge(data.deadline, data.isClosed)}</div>
+            </div>
+        `).join('');
+    }
+
+    // 페이지네이션
+    const pagingEl  = document.getElementById('ann-paging');
+    const showPaging = total > rpp;
+    pagingEl.style.display = showPaging ? 'flex' : 'none';
+    document.getElementById('ann-paging-info').textContent = `전체 ${total}개 · ${annPage} / ${maxPage} 페이지`;
+    document.getElementById('ann-prev').disabled = annPage === 1;
+    document.getElementById('ann-next').disabled = annPage === maxPage || total === 0;
+}
+
+function annChangePage(delta) {
+    const rpp = getAnnRPP();
+    const max = Math.max(1, Math.ceil(annAll.length / rpp));
+    annPage = Math.min(max, Math.max(1, annPage + delta));
+    renderAnnouncements();
+    document.getElementById('ann-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+
+
+// ── 로컬 저장 지원 내역 읽기 (Firebase 폴백용) ─────────────
+function getLocalApplications(studentId) {
+    try {
+        return JSON.parse(localStorage.getItem('local_applications') || '[]')
+            .filter(a => a.studentId === studentId);
+    } catch(e) { return []; }
+}
+
+// Firebase 동기화 성공한 공고의 로컬 중복 항목 제거
+function purgeLocalApplications(fbAnnIds, studentId) {
+    try {
+        const list = JSON.parse(localStorage.getItem('local_applications') || '[]');
+        const filtered = list.filter(a =>
+            !(a.studentId === studentId && fbAnnIds.has(a.announcementId))
+        );
+        if (filtered.length !== list.length)
+            localStorage.setItem('local_applications', JSON.stringify(filtered));
+    } catch(e) {}
+}
+
+// ── APPLICATION HISTORY (실시간 onSnapshot + local 병합) ──
+function subscribeApplications() {
+    if (!studentUser?.studentId) return;
+    const appBody = document.getElementById('app-body');
+    const appMeta = document.getElementById('app-meta');
+
+    const renderApps = (fbApps) => {
+        // 삭제된 공고의 지원서 제외
+        fbApps = fbApps.filter(a => !a.isDeleted);
+        const fbAnnIds = new Set(fbApps.map(a => a.announcementId).filter(Boolean));
+        purgeLocalApplications(fbAnnIds, studentUser.studentId);
+        const localOnly = getLocalApplications(studentUser.studentId)
+            .filter(a => !fbAnnIds.has(a.announcementId) && !a.isDeleted);
+        const all = [...fbApps, ...localOnly].sort((a, b) => {
+            const at = parseDate(a.submittedAt ?? a.createdAt) ?? new Date(0);
+            const bt = parseDate(b.submittedAt ?? b.createdAt) ?? new Date(0);
+            return bt - at;
+        });
+        mainAppAll = all; // 전역 저장 → 취소 시 Draft 이관에 사용
+        // 제출 지원서 + 임시저장 통합 마감임박 알림 생성
+        generateDeadlineNotifications([...all, ...getDraftApps()]);
+        appMeta.textContent = `${all.length}건`;
+        appBody.innerHTML = all.length
+            ? all.map(app => renderAppRow(app)).join('')
+            : '<div class="empty-state">지원 내역이 없습니다.</div>';
+    };
+
+    try {
+        appUnsub = db.collection('applications')
+            .where('studentId', '==', studentUser.studentId)
+            .onSnapshot(
+                snap => renderApps(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
+                err  => { console.warn('지원내역 구독 실패, 로컬 폴백:', err.message); renderApps([]); }
+            );
+    } catch(e) { renderApps([]); }
+}
+
+function isExpiredDate(v) {
+    if (!v) return false;
+    const d = parseDate(v);
+    if (!d) return false;
+    const today = new Date(); today.setHours(0,0,0,0);
+    const dd = new Date(d); dd.setHours(0,0,0,0);
+    return dd < today;
+}
+
+function renderAppRow(app) {
+    const adminRead = Boolean(app.read ?? app.isRead ?? app.viewedAt);
+    const status    = app.selectionStatus ?? app.applicationStatus ?? app.status ?? 'pending';
+    const title     = app.announcementTitle ?? app.announcementId ?? '공고';
+    const dept      = app.departmentName ?? '-';
+    const expired   = isExpiredDate(app.deadline ?? app.announcementDeadline ?? null);
+
+    const readBadge = adminRead
+        ? '<span class="badge badge-read" style="font-size:10px;">읽음</span>'
+        : '<span class="badge badge-unread" style="font-size:10px;">미열람</span>';
+
+    let statusHtml;
+    if (!adminRead) {
+        statusHtml = `<button class="cancel-btn" onclick="openAppCancelModal('${esc(app.id)}','${esc(app.announcementId||'')}',event)">지원 취소</button>`;
+    } else {
+        let tag;
+        if (status === 'accepted' || status === 'pass' || status === 'passed') {
+            tag = '<span class="badge badge-green">합격 🟢</span>';
+        } else if (status === 'rejected' || status === 'fail') {
+            tag = '<span class="badge badge-red">탈락 🔴</span>';
+        } else if (status === 'rejected_by_student') {
+            tag = '<span class="badge badge-red">포기 🔴</span>';
+        } else {
+            tag = '<span class="badge badge-amber">심사 중</span>';
+        }
+        const closedTag = expired ? '&nbsp;<span class="badge badge-gray" style="font-size:10px;">마감</span>' : '';
+        statusHtml = tag + closedTag;
+    }
+
+    return `
+        <div class="tbl-row" onclick="goToAppDetail('${esc(app.id)}')">
+            <div class="col-title">
+                <span class="col-title-inner" title="${esc(title)}">${esc(title)}</span>
+                <span class="col-title-sub">${esc(dept)}</span>
+            </div>
+            <div class="col-app-read">${readBadge}</div>
+            <div class="col-app-status">${statusHtml}</div>
+        </div>
+    `;
+}
+
+function goToAppDetail(appId) {
+    window.location.href = `./지원서작성.html?applicationId=${encodeURIComponent(appId)}`;
+}
+
+// ── 지원 취소 모달 ──────────────────────────────────────
+let appCancelData = null;
+let mainAppAll    = [];  // subscribeApplications에서 최신 목록 전역 저장
+
+function openAppCancelModal(appId, annId, event) {
+    event.stopPropagation();
+    const appRecord = mainAppAll.find(a => a.id === appId) || null;
+    appCancelData = { id: appId, announcementId: annId, record: appRecord };
+    document.getElementById('app-cancel-confirm-btn').onclick = doAppCancel;
+    document.getElementById('app-cancel-modal').classList.add('show');
+}
+function closeAppCancelModal() {
+    appCancelData = null;
+    document.getElementById('app-cancel-modal').classList.remove('show');
+}
+function doAppCancel() {
+    if (!appCancelData) return;
+    const { id: appId, announcementId: annId, record: app } = appCancelData;
+    closeAppCancelModal();
+
+    /* ── ① 즉시 UI 반영 (Optimistic Update) ── */
+
+    // 상태 배열에서 즉시 제거 → onSnapshot 재발화 전 바로 화면 반영
+    mainAppAll = mainAppAll.filter(a => a.id !== appId);
+
+    // 2. local_applications 동기 제거
+    try {
+        const list = JSON.parse(localStorage.getItem('local_applications') || '[]');
+        localStorage.setItem('local_applications', JSON.stringify(
+            list.filter(a => a.id !== appId &&
+                !(a.announcementId === annId && a.studentId === studentUser?.studentId))
+        ));
+    } catch(e) {}
+    // 3. 지원서 데이터를 Draft_Applications으로 이관 (임시저장화)
+    if (app && annId) {
+        try {
+            const draft = {
+                announcementId:    annId,
+                announcementTitle: app.announcementTitle ?? '',
+                departmentName:    app.departmentName   ?? '',
+                department:        app.department       ?? '',
+                deadline:          app.deadline         ?? null,
+                coverLetter:       app.coverLetter      ?? '',
+                schedule:          app.schedule         ?? [],
+                availableSlots:    app.availableSlots   ?? [],
+                savedAt:           new Date().toISOString(),
+                studentId:         app.studentId        ?? studentUser?.studentId ?? '',
+                studentNumber:     app.studentNumber    ?? app.studentId ?? '',
+                studentName:       app.studentName      ?? studentUser?.name ?? '',
+                studentMajor:      app.studentMajor     ?? studentUser?.department ?? '',
+                email:             app.email            ?? studentUser?.email ?? '',
+                status:            'draft'
+            };
+            const raw    = localStorage.getItem('Draft_Applications');
+            const drafts = raw ? JSON.parse(raw) : {};
+            if (Array.isArray(drafts)) {
+                const others = drafts.filter(d => d.announcementId !== annId);
+                others.push(draft);
+                localStorage.setItem('Draft_Applications', JSON.stringify(others));
+            } else {
+                drafts[annId] = draft;
+                localStorage.setItem('Draft_Applications', JSON.stringify(drafts));
+            }
+        } catch(e) {}
+    }
+    // 4. Firestore·카운터 업데이트 백그라운드 실행 (비동기, UI 블로킹 없음)
+    db.collection('applications').doc(appId).delete()
+        .catch(e => console.warn('Firestore 삭제 실패:', e.message));
+
+    if (annId && !String(annId).startsWith('local_')) {
+        db.collection('announcements').doc(annId).update({
+            applications:   firebase.firestore.FieldValue.increment(-1),
+            applicantCount: firebase.firestore.FieldValue.increment(-1)
+        }).catch(() => {
+            try {
+                const list = JSON.parse(localStorage.getItem('local_announcements') || '[]');
+                const idx  = list.findIndex(a => a.id === annId);
+                if (idx >= 0) {
+                    list[idx].applications   = Math.max(0, (list[idx].applications   || 0) - 1);
+                    list[idx].applicantCount = Math.max(0, (list[idx].applicantCount || 0) - 1);
+                    localStorage.setItem('local_announcements', JSON.stringify(list));
+                }
+            } catch(le) {}
+        });
+    }
+}
+
+document.getElementById('app-cancel-modal').addEventListener('click', e => {
+    if (e.target.id === 'app-cancel-modal') closeAppCancelModal();
+});
+
+// ── NOTIFICATION REAL-TIME ────────────────────────────────
+function subscribeNotifications() {
+    if (!studentUser?.studentId) return;
+    updateTotalBadge(); // 페이지 로드 직후 로컬 카운트 반영
+    _seenNotifIds = null; // 구독 시작 전 리셋 (초기 스냅샷에서 기존 ID 기록)
+
+    try {
+        notifUnsub = db.collection('notifications')
+            .where('recipientId', '==', studentUser.studentId)
+            .where('isRead', '==', false)
+            .onSnapshot(snap => {
+                const currentIds = new Set(snap.docs.map(d => d.id));
+
+                if (_seenNotifIds !== null) {
+                    // 초기 로드 이후 — 새로 추가된 알림만 브라우저 푸시 발송
+                    snap.docs.forEach(doc => {
+                        if (_seenNotifIds.has(doc.id)) return; // 이미 알고 있는 알림
+                        const data = doc.data();
+                        const typeLabel =
+                            data.type === 'accepted'   ? '합격' :
+                            data.type === 'rejected'   ? '불합격' :
+                            data.type === 'pending'    ? '보류' :
+                            data.type === 'read'       ? '지원서 열람' :
+                            data.type === '공고삭제'   ? '공고 삭제' :
+                            data.type === 'match_rejected' ? '합격 포기' :
+                            data.type || '알림';
+                        showBrowserNotif(
+                            `[${typeLabel}] 숙명여대 근로장학`,
+                            data.message || '새 알림이 있습니다.'
+                        );
+                    });
+                }
+                _seenNotifIds = currentIds; // 현재 ID 집합을 기준점으로 갱신
+
+                _fbUnreadCount = snap.size;
+                updateTotalBadge();
+            }, err => {
+                console.warn('알림 구독 실패:', err.message);
+            });
+    } catch(e) { /* silent */ }
+}
+
+/**
+ * 관심부서 공고 실시간 변경 감지 (Firestore onSnapshot)
+ * - loadAnnouncements() 완료 후 호출 → annAll 기준으로 초기 스냅샷 구성
+ * - 새 공고 등록 시: 로컬 알림 추가 + 브라우저 푸시
+ * - 기존 공고 수정(updatedAt 변경) 시: 브라우저 푸시 + 로컬 알림 추가
+ */
+function subscribeAnnUpdates() {
+    if (annUnsub) { annUnsub(); annUnsub = null; }
+    const favs = getFavDepts();
+
+    // 현재 annAll 상태를 기준점으로 기록 (id → updatedAt 문자열)
+    _seenAnnMap = new Map(
+        annAll.map(({ id, data }) => [id, String(data.updatedAt ?? '')])
+    );
+
+    if (!favs.length) return; // 관심부서 없으면 감지 불필요
+
+    try {
+        annUnsub = db.collection('announcements')
+            .where('isClosed', '==', false)
+            .onSnapshot(snap => {
+                if (!_seenAnnMap) return;
+                const batch = [];
+
+                snap.docs.forEach(doc => {
+                    const data     = doc.data();
+                    const deptName = data.departmentName || '';
+                    const curUpd   = String(data.updatedAt ?? '');
+
+                    if (!favs.includes(deptName)) {
+                        // 관심부서가 아니면 기준점만 갱신
+                        _seenAnnMap.set(doc.id, curUpd);
+                        return;
+                    }
+
+                    const prevUpd = _seenAnnMap.get(doc.id);
+
+                    if (prevUpd === undefined) {
+                        // 이전에 없던 공고 = 신규 등록
+                        const existing = getLocalNotifs();
+                        const alreadyExists = existing.find(n =>
+                            n.announcementId === doc.id && n.type === '관심부서'
+                        );
+                        if (!alreadyExists) {
+                            batch.push({
+                                id:               `lnotif_ann_${doc.id}`,
+                                type:             '관심부서',
+                                message:          `[관심부서] ${deptName}에서 "${data.title || '새 공고'}"를 등록했습니다.`,
+                                announcementId:   doc.id,
+                                announcementTitle: data.title || '',
+                                isRead:           false,
+                                createdAt:        new Date().toISOString()
+                            });
+                            showBrowserNotif(
+                                `[관심부서] ${deptName} — 새 공고`,
+                                `"${data.title || '새 공고'}"가 등록되었습니다.`
+                            );
+                        }
+                    } else if (prevUpd !== '' && curUpd !== '' && prevUpd !== curUpd) {
+                        // updatedAt이 바뀐 경우 = 기존 공고 수정됨
+                        batch.push({
+                            id:               `lnotif_upd_${doc.id}_${Date.now()}`,
+                            type:             '공고업데이트',
+                            message:          `[공고 업데이트] ${deptName}의 "${data.title || '공고'}"가 수정되었습니다.`,
+                            announcementId:   doc.id,
+                            announcementTitle: data.title || '',
+                            isRead:           false,
+                            createdAt:        new Date().toISOString()
+                        });
+                        showBrowserNotif(
+                            `[공고 업데이트] ${deptName}`,
+                            `"${data.title || '공고'}"가 수정되었습니다.`
+                        );
+                    }
+                    _seenAnnMap.set(doc.id, curUpd);
+                });
+
+                if (batch.length) {
+                    saveLocalNotifs([...batch, ...getLocalNotifs()]);
+                    updateTotalBadge();
+                }
+            }, err => console.warn('공고 실시간 구독 실패:', err.message));
+    } catch(e) {}
+}
+
+function handleBellClick() {
+    // ① 로컬 알림 전체 읽음 처리 (즉시)
+    saveLocalNotifs(getLocalNotifs().map(n => ({ ...n, isRead: true })));
+    // ② 배지 즉시 초기화
+    _fbUnreadCount = 0;
+    updateTotalBadge();
+    // ③ Firebase 미읽음 일괄 읽음 처리 (fire-and-forget)
+    if (studentUser?.studentId) {
+        db.collection('notifications')
+            .where('recipientId', '==', studentUser.studentId)
+            .where('isRead', '==', false)
+            .get()
+            .then(snap => {
+                if (!snap.size) return;
+                const batch = db.batch();
+                snap.docs.forEach(d => batch.update(d.ref, { isRead: true }));
+                return batch.commit();
+            })
+            .catch(e => console.warn('알림 일괄 읽음 실패:', e.message));
+    }
+    window.location.href = './알림.html';
+}
+
+// ── LOGOUT MODAL ──────────────────────────────────────────
+function openLogoutModal()  { document.getElementById('logout-modal').classList.add('show'); }
+function closeLogoutModal() { document.getElementById('logout-modal').classList.remove('show'); }
+
+function confirmLogout() {
+    // 모든 실시간 구독 해제
+    if (notifUnsub) notifUnsub();
+    if (appUnsub)   appUnsub();
+    if (annUnsub)   annUnsub();
+    sessionStorage.removeItem('studentUser');
+    window.location.href = './학생 로그인.html';
+}
+
+// 모달 외부 클릭 닫기
+document.getElementById('logout-modal').addEventListener('click', e => {
+    if (e.target.id === 'logout-modal') closeLogoutModal();
+});
+
+// ── RESPONSIVE RESIZE ────────────────────────────────────
+window.addEventListener('resize', () => {
+    const newRPP = getAnnRPP();
+    annPage = 1;
+    renderAnnouncements();
+});
+
+// ── INIT ─────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+    if (!initSession()) return;
+    // 브라우저 알림 권한 요청 (사용자가 허용하면 이후 push 알림 표시 가능)
+    requestBrowserNotifPermission();
+    // 공고 초기 로드 완료 후 실시간 변경 감지 구독 시작
+    loadAnnouncements().then(() => subscribeAnnUpdates()).catch(() => {});
+    subscribeApplications();
+    // Firebase 미읽음 알림 실시간 구독 (새 알림 도착 시 브라우저 push + 배지 갱신)
+    subscribeNotifications();
+});
+</script>
+</body>
+</html>

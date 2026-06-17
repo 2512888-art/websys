@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>교직원 로그인</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', 'Arial', sans-serif;
+            background-color: #edf2f7;
+            color: #334155;
+            line-height: 1.6;
+        }
+
+        .page-wrap {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 28px;
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 500px;
+            background-color: #ffffff;
+            border: 1px solid #cfe3f8;
+            border-radius: 28px;
+            box-shadow: 0 22px 55px rgba(15, 23, 42, 0.12);
+            overflow: hidden;
+        }
+
+        .login-head {
+            background: linear-gradient(135deg, #002244 0%, #003366 100%);
+            padding: 36px 28px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255,255,255,0.12);
+        }
+
+        .login-head p {
+            margin-bottom: 10px;
+            color: #dbeafe;
+            font-size: 13px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .login-head h1 {
+            font-size: 26px;
+            font-weight: 900;
+            color: #ffffff;
+            letter-spacing: -0.5px;
+            line-height: 1.1;
+        }
+
+        .login-body {
+            padding: 32px 30px 34px;
+        }
+
+        .toast {
+            display: none;
+            margin-bottom: 22px;
+            padding: 14px 16px;
+            border-radius: 16px;
+            border: 1px solid #fecaca;
+            background-color: #fef2f2;
+            color: #b91c1c;
+            font-size: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #475569;
+            font-weight: 600;
+        }
+
+        .form-group select,
+        .form-group input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 16px;
+            background-color: #ffffff;
+            font-size: 15px;
+            color: #0f172a;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .form-group select {
+            padding-right: 44px;
+        }
+
+        .select-wrap {
+            position: relative;
+        }
+
+        .form-group select {
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+        }
+
+        .select-arrow {
+            position: absolute;
+            right: 22px;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+            color: #64748b;
+            font-size: 12px;
+        }
+
+        .form-group select:focus,
+        .form-group input:focus {
+            outline: none;
+            border-color: #0d3b73;
+            box-shadow: inset 0 0 0 1px rgba(0, 51, 102, 0.12);
+        }
+
+        .button-primary,
+        .button-secondary {
+            width: 100%;
+            padding: 15px 18px;
+            border-radius: 16px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .button-primary {
+            background-color: #003366;
+            color: #ffffff;
+            border: 1px solid transparent;
+            margin-bottom: 14px;
+            box-shadow: 0 14px 28px rgba(0, 51, 102, 0.14);
+        }
+
+        .button-primary:hover {
+            background-color: #001f3d;
+        }
+
+        .button-secondary {
+            background-color: #eff6ff;
+            color: #003366;
+            border: 1px solid #cfe3f8;
+        }
+
+        .button-secondary:hover {
+            background-color: #dbeafe;
+        }
+
+        @media (max-width: 640px) {
+            .login-card {
+                border-radius: 20px;
+            }
+
+            .login-head {
+                padding: 28px 22px;
+            }
+
+            .login-body {
+                padding: 28px 22px 32px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="page-wrap">
+        <div class="login-card">
+            <div class="login-head">
+                <p>숙명여대 국가근로장학생 선발 시스템</p>
+                <h1>교직원 로그인</h1>
+            </div>
+            <div class="login-body">
+                <div id="toast" class="toast"></div>
+
+                <div class="form-group">
+                    <label for="department-select">소속부서</label>
+<div class="select-wrap">
+                                    <select id="department-select">
+                                        <option value="">소속부서</option>
+                                        <option value="scholarship">장학팀</option>
+                                        <option value="library">중앙도서관</option>
+                                        <option value="tesol">TESOL 행정실</option>
+                                    </select>
+                                    <span class="select-arrow">▼</span>
+                                </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="password-input">비밀번호</label>
+                    <input id="password-input" type="password" placeholder="비밀번호" />
+                </div>
+
+                <button id="login-btn" class="button-primary">로그인</button>
+                <button id="student-login-btn" type="button" class="button-secondary">학생 로그인</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ================================================================
+           상수 및 설정
+           - INITIAL_PASSWORD : 시스템 최초 배포 시 모든 부서에 동일하게
+             발급되는 초기 비밀번호. 로그인 후 변경 팝업이 표시된다.
+           - departmentMap : 드롭다운 선택값(key) → 부서 이메일(value)
+             이 이메일이 sessionStorage 및 Firestore 쿼리의 기준이 된다.
+        ================================================================ */
+        const INITIAL_PASSWORD = 'Sookmyung!';
+        const departmentMap = {
+            scholarship: 'scholarship@sookmyung.ac.kr',
+            library: 'library@sookmyung.ac.kr',
+            tesol: 'tesol@sookmyung.ac.kr',
+        };
+
+        /* DOM 요소 참조 */
+        const toast = document.getElementById('toast');
+        const departmentSelect = document.getElementById('department-select');
+        const passwordInput = document.getElementById('password-input');
+        const loginBtn = document.getElementById('login-btn');
+        const studentLoginBtn = document.getElementById('student-login-btn');
+
+        /* 에러 토스트 메시지 표시 (4.5초 후 자동 숨김) */
+        function showToast(message) {
+            toast.textContent = message;
+            toast.style.display = 'block';
+            setTimeout(() => {
+                toast.style.display = 'none';
+            }, 4500);
+        }
+
+        /*
+         * localStorage에 저장된 해당 부서의 변경된 비밀번호 조회.
+         * 변경하지 않은 경우 null 반환 → 초기 비밀번호와 비교하게 됨.
+         * 저장 키: staffPassword:<부서이메일>
+         */
+        function getStoredPassword(email) {
+            return localStorage.getItem(`staffPassword:${email}`);
+        }
+
+        /*
+         * 로그인 처리 핵심 함수
+         *
+         * 인증 로직:
+         *   1) savedPassword가 없으면(최초) → INITIAL_PASSWORD와 비교
+         *   2) savedPassword가 있으면(변경 후) → savedPassword와 비교
+         *
+         * 초기 비밀번호 로그인 감지:
+         *   - adminInitialPasswordModal 플래그를 sessionStorage에 저장
+         *   - 교직원main.html 진입 시 이 플래그를 확인해 비밀번호 변경
+         *     팝업을 1회 표시하고 즉시 플래그를 제거한다.
+         *
+         * 세션 저장:
+         *   - adminStaffEmail : 이후 모든 페이지에서 로그인 상태 확인 및
+         *     Firestore 쿼리 부서 필터에 사용된다.
+         */
+        function handleLogin() {
+            const departmentKey = departmentSelect.value;
+            const password = passwordInput.value.trim();
+
+            /* 입력 유효성 검사 */
+            if (!departmentKey) {
+                showToast('소속부서를 선택해주세요.');
+                return;
+            }
+            if (!password) {
+                showToast('비밀번호를 입력해주세요.');
+                passwordInput.focus();
+                return;
+            }
+
+            const email = departmentMap[departmentKey];
+            const savedPassword = getStoredPassword(email);
+
+            /* 인증 판단: 초기 로그인 OR 변경된 비밀번호 로그인 */
+            const isInitialLogin = !savedPassword && password === INITIAL_PASSWORD;
+            const isChangedLogin = savedPassword && password === savedPassword;
+
+            if (!isInitialLogin && !isChangedLogin) {
+                showToast('비밀번호가 일치하지 않습니다. 다시 확인해 주세요.');
+                passwordInput.value = '';
+                passwordInput.focus();
+                return;
+            }
+
+            /* 초기 비밀번호로 로그인 시 비밀번호 변경 팝업 표시 플래그 세팅 */
+            if (isInitialLogin) {
+                sessionStorage.setItem('adminInitialPasswordModal', 'true');
+            } else {
+                sessionStorage.removeItem('adminInitialPasswordModal');
+            }
+
+            /* 로그인 성공 → 부서 이메일 세션 저장 후 메인 페이지 이동 */
+            sessionStorage.setItem('adminStaffEmail', email);
+            window.location.href = './교직원main.html';
+        }
+
+        /* 학생 로그인 페이지로 이동 */
+        function handleStudentLogin() {
+            window.location.href = '../학생/학생 로그인.html';
+        }
+
+        /* 이벤트 바인딩 */
+        loginBtn.addEventListener('click', handleLogin);
+        studentLoginBtn.addEventListener('click', handleStudentLogin);
+
+        /* Enter 키로도 로그인 가능 */
+        passwordInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                handleLogin();
+            }
+        });
+    </script>
+</body>
+</html>

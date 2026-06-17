@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>관심부서 설정 - 숙명여대 국가근로장학생 선발 시스템</title>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Noto Sans KR', system-ui, sans-serif; background: #f1f5f9; color: #334155; min-height: 100vh; display: flex; flex-direction: column; }
+
+        /* ── GNB ── */
+        .gnb {
+            background: linear-gradient(135deg, #002244 0%, #003a6e 100%);
+            color: #fff; padding: 0 28px; height: 64px;
+            display: flex; align-items: center; justify-content: space-between;
+            position: sticky; top: 0; z-index: 100;
+            box-shadow: 0 4px 16px rgba(0,34,68,.22);
+        }
+        .gnb-logo { font-size: 16px; font-weight: 800; cursor: pointer; user-select: none; line-height: 1.3; transition: opacity .2s; }
+        .gnb-logo span { display: block; font-size: 11px; font-weight: 400; opacity: .75; margin-top: 1px; }
+        .gnb-logo:hover { opacity: .82; }
+        .gnb-right { display: flex; align-items: center; gap: 18px; }
+        .gnb-name { font-size: 13px; font-weight: 700; color: #e0f0ff; }
+        .gnb-logout {
+            background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22);
+            color: #fff; padding: 5px 14px; border-radius: 7px;
+            font-size: 12px; font-weight: 600; cursor: pointer; transition: background .18s;
+        }
+        .gnb-logout:hover { background: rgba(255,255,255,.26); }
+        .notif-wrap { position: relative; cursor: pointer; }
+        .notif-icon { font-size: 22px; display: flex; align-items: center; transition: transform .2s; }
+        .notif-icon:hover { transform: scale(1.12); }
+        .notif-badge {
+            position: absolute; top: -6px; right: -8px;
+            min-width: 18px; height: 18px; background: #ef4444; color: #fff;
+            border-radius: 999px; font-size: 10px; font-weight: 800;
+            display: none; align-items: center; justify-content: center;
+            padding: 0 4px; border: 2px solid #002244;
+        }
+        .notif-badge.show { display: flex; }
+
+        /* ── PAGE SHELL ── */
+        .page-wrap { flex: 1; max-width: 820px; margin: 0 auto; padding: 28px 20px; width: 100%; }
+
+
+        /* ── PAGE TITLE ── */
+        .page-eyebrow { font-size: 11px; font-weight: 700; color: #64748b; letter-spacing: .8px; text-transform: uppercase; margin-bottom: 4px; }
+        .page-title   { font-size: 24px; font-weight: 900; color: #0f172a; margin-bottom: 20px; }
+
+        /* ── INTEREST INDICATOR ── */
+        .interest-bar {
+            background: linear-gradient(135deg, #002244, #003a6e);
+            border-radius: 16px; padding: 18px 22px; margin-bottom: 20px;
+            box-shadow: 0 4px 14px rgba(0,34,68,.18);
+        }
+        .interest-label { font-size: 11px; font-weight: 700; color: rgba(255,255,255,.6); letter-spacing: .8px; text-transform: uppercase; margin-bottom: 8px; }
+        .interest-text  {
+            font-size: 15px; font-weight: 700; color: #fff; line-height: 1.6;
+            min-height: 24px; word-break: break-all;
+        }
+        .interest-key  { color: #93c5fd; }
+        .interest-val  { color: #fde68a; }
+        .interest-empty { color: rgba(255,255,255,.4); font-style: italic; }
+
+        /* ── SEARCH BAR ── */
+        .search-wrap { position: relative; margin-bottom: 16px; }
+        .search-input {
+            width: 100%; padding: 12px 44px 12px 16px;
+            border: 1.5px solid #dbeafe; border-radius: 12px;
+            font-size: 14px; font-family: inherit; background: #fff;
+            transition: all .2s; color: #0f172a;
+        }
+        .search-input:focus { outline: none; border-color: #003366; box-shadow: 0 0 0 3px rgba(0,51,102,.1); }
+        .search-icon { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 18px; pointer-events: none; }
+
+        /* ── TABLE CARD ── */
+        .table-card { background: #fff; border: 1px solid #dbeafe; border-radius: 18px; box-shadow: 0 2px 10px rgba(0,51,102,.07); overflow: hidden; }
+
+        /* ── TABLE (hybrid flex) ── */
+        .tbl-head, .tbl-row { display: flex; align-items: center; }
+        .tbl-head {
+            background: #f0f7ff; border-bottom: 2px solid #dbeafe;
+        }
+        .tbl-head > * {
+            padding: 12px 16px; font-size: 11px; font-weight: 800;
+            color: #003366; text-transform: uppercase; letter-spacing: .5px;
+            display: flex; align-items: center;
+        }
+        .tbl-head .col-star { justify-content: center; }
+
+        .tbl-row { border-bottom: 1px solid #f1f5f9; min-height: 54px; transition: background .14s; }
+        .tbl-row:last-child { border-bottom: none; }
+        .tbl-row:hover { background: #f8fbff; }
+        .tbl-row > * { padding: 12px 16px; font-size: 14px; color: #334155; display: flex; align-items: center; }
+
+        /* hybrid width */
+        .col-name { flex: 1; min-width: 0; font-weight: 600; color: #0f172a; }
+        .col-star { width: 120px; flex-shrink: 0; justify-content: center; }
+
+        /* ── STAR TOGGLE ── */
+        .star-btn {
+            background: none; border: none; font-size: 26px; cursor: pointer;
+            transition: transform .2s, filter .2s;
+            line-height: 1; padding: 4px;
+            border-radius: 8px;
+            user-select: none;
+        }
+        .star-btn:hover { transform: scale(1.25); }
+        .star-btn.active { filter: drop-shadow(0 0 6px rgba(251,191,36,.7)); }
+
+        /* ── EMPTY / LOADING ── */
+        .state-msg { padding: 52px 16px; text-align: center; color: #94a3b8; font-size: 13px; }
+        .spinner { width: 24px; height: 24px; border: 3px solid #e2e8f0; border-top-color: #003366; border-radius: 50%; animation: spin .7s linear infinite; margin: 0 auto 12px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── PAGINATION ── */
+        .paging {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 14px 18px; background: #f8fafc; border-top: 1px solid #e2e8f0;
+        }
+        .paging-info { font-size: 12px; color: #64748b; }
+        .paging-btns { display: flex; gap: 8px; }
+        .paging-btn {
+            padding: 7px 16px; border: 1px solid #cbd5e1; border-radius: 9px;
+            background: #fff; font-size: 12px; font-weight: 700; color: #334155;
+            cursor: pointer; transition: all .16s;
+        }
+        .paging-btn:hover:not(:disabled) { background: #eff6ff; border-color: #003366; color: #003366; }
+        .paging-btn:disabled { opacity: .3; cursor: not-allowed; }
+
+        /* ── INTEREST COUNT CHIP ── */
+        .interest-count { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; background: rgba(255,255,255,.15); border-radius: 999px; font-size: 11px; font-weight: 700; color: #e0f0ff; margin-top: 6px; }
+
+        /* ── LOGOUT MODAL ── */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1000; align-items: center; justify-content: center; }
+        .modal-overlay.show { display: flex; }
+        .modal-box { background: #fff; border-radius: 20px; padding: 30px 26px; width: min(90%,340px); box-shadow: 0 20px 60px rgba(0,0,0,.25); text-align: center; }
+        .modal-icon { font-size: 36px; margin-bottom: 10px; }
+        .modal-title { font-size: 17px; font-weight: 800; color: #0f172a; margin-bottom: 6px; }
+        .modal-desc  { font-size: 13px; color: #64748b; margin-bottom: 22px; line-height: 1.6; }
+        .modal-btns  { display: flex; gap: 10px; }
+        .modal-btn-ok  { flex: 1; padding: 11px; border-radius: 11px; background: #ef4444; color: #fff; border: none; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .18s; }
+        .modal-btn-ok:hover { background: #dc2626; }
+        .modal-btn-no  { flex: 1; padding: 11px; border-radius: 11px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .18s; }
+        .modal-btn-no:hover { background: #e2e8f0; }
+
+        /* ── RESPONSIVE ── */
+        @media (max-width: 600px) {
+            .gnb { padding: 0 16px; height: 56px; }
+            .gnb-logo { font-size: 13px; }
+            .gnb-name { display: none; }
+            .page-wrap { padding: 18px 12px; }
+            .col-star { width: 80px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── GNB ── -->
+<header class="gnb">
+    <div class="gnb-logo" onclick="window.location.href='./학생main.html'">
+        숙명여대 국가근로장학생 선발 시스템
+        <span>학생 대시보드</span>
+    </div>
+    <div class="gnb-right">
+        <span class="gnb-name" id="gnb-name">학생님</span>
+        <button class="gnb-logout" onclick="openLogoutModal()">로그아웃</button>
+        <div class="notif-wrap" title="알림 센터">
+            <div class="notif-icon">🔔</div>
+            <div class="notif-badge" id="notif-badge">0</div>
+        </div>
+    </div>
+</header>
+
+<!-- ── PAGE ── -->
+<div class="page-wrap">
+
+
+    <!-- 타이틀 -->
+    <p class="page-eyebrow">Department of Interest</p>
+    <h1 class="page-title">관심부서 설정</h1>
+
+    <!-- 관심부서 인디케이터 -->
+    <div class="interest-bar">
+        <div class="interest-label">현재 관심부서 목록</div>
+        <div class="interest-text" id="interest-display">
+            <span class="interest-key">관심부서 :</span>
+            <span class="interest-val" id="interest-val">&nbsp;{ }</span>
+        </div>
+        <div class="interest-count" id="interest-count">⭐ 0개 선택됨</div>
+    </div>
+
+    <!-- 검색 -->
+    <div class="search-wrap">
+        <input type="search" id="search-input" class="search-input"
+               placeholder="부서명을 검색하세요" autocomplete="off"
+               oninput="onSearch()" />
+        <span class="search-icon">🔎</span>
+    </div>
+
+    <!-- 테이블 카드 -->
+    <div class="table-card">
+        <!-- 헤더 -->
+        <div class="tbl-head">
+            <div class="col-name">부서명</div>
+            <div class="col-star">관심부서 설정</div>
+        </div>
+        <!-- 바디 -->
+        <div id="dept-body">
+            <div class="state-msg"><div class="spinner"></div>부서 목록을 불러오는 중입니다...</div>
+        </div>
+        <!-- 페이징 -->
+        <div class="paging" id="dept-paging">
+            <span class="paging-info" id="paging-info">전체 0개</span>
+            <div class="paging-btns">
+                <button class="paging-btn" id="btn-prev" onclick="changePage(-1)" disabled>← 이전</button>
+                <button class="paging-btn" id="btn-next" onclick="changePage(+1)" disabled>다음 →</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ── 로그아웃 모달 ── -->
+<div class="modal-overlay" id="logout-modal">
+    <div class="modal-box">
+        <div class="modal-icon">👋</div>
+        <div class="modal-title">로그아웃 하시겠습니까?</div>
+        <div class="modal-desc">로그아웃 후 로그인 페이지로 이동합니다.</div>
+        <div class="modal-btns">
+            <button class="modal-btn-ok" onclick="confirmLogout()">확인</button>
+            <button class="modal-btn-no" onclick="closeLogoutModal()">취소</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// ── FIREBASE ────────────────────────────────────────────
+const firebaseConfig = {
+    apiKey: 'AIzaSyA2GmvQsdcUOPCBYGJIZeAb_5jrPyGVDbw',
+    authDomain: 'websys-5c127.firebaseapp.com',
+    projectId: 'websys-5c127',
+    storageBucket: 'websys-5c127.firebasestorage.app',
+    messagingSenderId: '424465597614',
+    appId: '1:424465597614:web:e7b29828a05a38c97e593f'
+};
+try { firebase.initializeApp(firebaseConfig); } catch(e) {}
+const db = firebase.firestore();
+
+// ── 교직원 모드로 운영 중인 부서 목록 ────────────────────
+const DEFAULT_DEPTS = [
+    'TESOL 행정실',
+    '장학팀',
+    '중앙도서관'
+].sort((a,b) => a.localeCompare(b,'ko'));
+
+// ── STATE ───────────────────────────────────────────────
+const LS_KEY = 'interested_departments';
+let allDepts        = [];   // 전체 부서 목록 (가나다 정렬)
+let filteredDepts   = [];   // 검색 필터 후
+let interestedDepts = [];   // FIFO 큐 (선택 순서 유지)
+let currentPage     = 1;
+
+// ── HELPERS ─────────────────────────────────────────────
+function esc(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function getRPP() {
+    const w = window.innerWidth;
+    if (w >= 1024) return 12;
+    if (w >= 600)  return 8;
+    return 5;
+}
+
+// ── LOCAL STORAGE ────────────────────────────────────────
+function loadFromLS() {
+    try {
+        const raw = localStorage.getItem(LS_KEY);
+        interestedDepts = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(interestedDepts)) interestedDepts = [];
+    } catch(e) { interestedDepts = []; }
+}
+function saveToLS() {
+    localStorage.setItem(LS_KEY, JSON.stringify(interestedDepts));
+}
+
+// ── INDICATOR 업데이트 ────────────────────────────────────
+function updateIndicator() {
+    const valEl   = document.getElementById('interest-val');
+    const countEl = document.getElementById('interest-count');
+    if (!interestedDepts.length) {
+        valEl.innerHTML = '&nbsp;<span style="color:rgba(255,255,255,.4);font-style:italic;">{ }</span>';
+    } else {
+        const names = interestedDepts.map(d => `<span style="color:#fde68a;">${esc(d)}</span>`).join('<span style="color:rgba(255,255,255,.5);"> , </span>');
+        valEl.innerHTML = `&nbsp;<span style="color:rgba(255,255,255,.7);">{</span> ${names} <span style="color:rgba(255,255,255,.7);">}</span>`;
+    }
+    countEl.textContent = `⭐ ${interestedDepts.length}개 선택됨`;
+}
+
+// ── STAR TOGGLE (FIFO Queue) ──────────────────────────────
+function toggleStar(deptName) {
+    const idx = interestedDepts.indexOf(deptName);
+    if (idx === -1) {
+        interestedDepts.push(deptName);         // 큐 끝에 추가
+    } else {
+        interestedDepts.splice(idx, 1);          // 큐에서 제거, 뒷순위 당겨짐
+    }
+    saveToLS();
+    updateIndicator();
+    const kw = document.getElementById('search-input').value.trim().toLowerCase();
+    filteredDepts = buildFiltered(kw);  // 관심부서 맨 위 재정렬
+    renderTable();
+}
+
+// ── RENDER TABLE ─────────────────────────────────────────
+function renderTable() {
+    const rpp     = getRPP();
+    const total   = filteredDepts.length;
+    const maxPage = Math.max(1, Math.ceil(total / rpp));
+    if (currentPage > maxPage) currentPage = maxPage;
+
+    const start = (currentPage - 1) * rpp;
+    const rows  = filteredDepts.slice(start, start + rpp);
+    const body  = document.getElementById('dept-body');
+
+    if (!rows.length) {
+        body.innerHTML = `<div class="state-msg">${document.getElementById('search-input').value ? '검색 결과가 없습니다.' : '부서 목록이 없습니다.'}</div>`;
+    } else {
+        body.innerHTML = rows.map(name => {
+            const active = interestedDepts.includes(name);
+            return `
+            <div class="tbl-row">
+                <div class="col-name">${esc(name)}</div>
+                <div class="col-star">
+                    <button class="star-btn ${active ? 'active' : ''}"
+                            onclick="toggleStar('${esc(name).replace(/'/g,'&#039;')}')"
+                            title="${active ? '관심부서 해제' : '관심부서 추가'}"
+                            aria-label="${esc(name)} 관심부서 ${active ? '해제' : '추가'}">
+                        ${active ? '⭐' : '☆'}
+                    </button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    // 페이징
+    document.getElementById('paging-info').textContent = `전체 ${total}개 · ${currentPage} / ${maxPage} 페이지`;
+    document.getElementById('btn-prev').disabled = currentPage === 1;
+    document.getElementById('btn-next').disabled = currentPage === maxPage || total === 0;
+
+    // 페이징 바: 총 항목이 한 페이지 이하이면 숨김
+    document.getElementById('dept-paging').style.display = total > rpp ? 'flex' : 'flex'; // 항상 표시
+}
+
+// ── SEARCH ───────────────────────────────────────────────
+// 관심부서 맨 위, 나머지 가나다 순
+function buildFiltered(kw) {
+    const base = kw
+        ? allDepts.filter(n => n.toLowerCase().includes(kw))
+        : allDepts.slice();
+    const starred    = interestedDepts.filter(n => base.includes(n));   // FIFO 순 유지
+    const unstarred  = base.filter(n => !interestedDepts.includes(n));  // 가나다 순
+    return [...starred, ...unstarred];
+}
+
+function onSearch() {
+    const kw = document.getElementById('search-input').value.trim().toLowerCase();
+    filteredDepts = buildFiltered(kw);
+    currentPage = 1;
+    renderTable();
+}
+
+// ── PAGE CHANGE ──────────────────────────────────────────
+function changePage(delta) {
+    const rpp = getRPP();
+    const max = Math.max(1, Math.ceil(filteredDepts.length / rpp));
+    currentPage = Math.min(max, Math.max(1, currentPage + delta));
+    renderTable();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── LOAD DEPARTMENTS ─────────────────────────────────────
+async function loadDepartments() {
+    try {
+        // Firestore에서 공고를 통해 부서 목록 수집
+        const snap = await db.collection('announcements').get();
+        const fbDepts = new Set();
+        snap.docs.forEach(d => {
+            const deptName = d.data().departmentName || d.data().department;
+            if (deptName && typeof deptName === 'string' && !deptName.includes('@')) {
+                fbDepts.add(deptName.trim());
+            }
+        });
+        // 기본 목록과 병합 후 가나다 정렬
+        const merged = new Set([...DEFAULT_DEPTS, ...fbDepts]);
+        allDepts = [...merged].sort((a, b) => a.localeCompare(b, 'ko'));
+    } catch(e) {
+        console.warn('Firebase 부서 로드 실패, 기본 목록 사용:', e.message);
+        allDepts = DEFAULT_DEPTS.slice();
+    }
+    filteredDepts = buildFiltered('');
+    renderTable();
+}
+
+// ── SESSION CHECK ────────────────────────────────────────
+function initSession() {
+    const raw = sessionStorage.getItem('studentUser');
+    if (!raw) { window.location.href = './학생 로그인.html'; return false; }
+    try {
+        const user = JSON.parse(raw);
+        document.getElementById('gnb-name').textContent = `${user.name || '학생'}님`;
+    } catch(e) {}
+    return true;
+}
+
+// ── NOTIFICATION BADGE ───────────────────────────────────
+function subscribeNotifications() {
+    const raw = sessionStorage.getItem('studentUser');
+    if (!raw) return;
+    const user = JSON.parse(raw);
+    if (!user?.studentId) return;
+    try {
+        db.collection('notifications')
+            .where('recipientId', '==', user.studentId)
+            .where('isRead', '==', false)
+            .onSnapshot(snap => {
+                const badge = document.getElementById('notif-badge');
+                const count = snap.size;
+                badge.textContent = count > 99 ? '99+' : count;
+                badge.classList.toggle('show', count > 0);
+            });
+    } catch(e) {}
+}
+
+// ── LOGOUT ───────────────────────────────────────────────
+function openLogoutModal()  { document.getElementById('logout-modal').classList.add('show'); }
+function closeLogoutModal() { document.getElementById('logout-modal').classList.remove('show'); }
+function confirmLogout() {
+    sessionStorage.removeItem('studentUser');
+    window.location.href = './학생 로그인.html';
+}
+document.getElementById('logout-modal').addEventListener('click', e => {
+    if (e.target.id === 'logout-modal') closeLogoutModal();
+});
+
+// ── RESIZE ───────────────────────────────────────────────
+window.addEventListener('resize', () => { currentPage = 1; renderTable(); });
+
+// ── INIT ─────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+    if (!initSession()) return;
+    loadFromLS();
+    updateIndicator();
+    loadDepartments();
+    subscribeNotifications();
+});
+</script>
+</body>
+</html>

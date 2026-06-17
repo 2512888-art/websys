@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>알림 센터 - 숙명여대 국가근로장학생 선발 시스템</title>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Noto Sans KR', system-ui, sans-serif; background: #f1f5f9; color: #334155; min-height: 100vh; display: flex; flex-direction: column; }
+
+        /* ── GNB ── */
+        .gnb {
+            background: linear-gradient(135deg, #002244 0%, #003a6e 100%);
+            color: #fff;
+            padding: 0 28px;
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 4px 16px rgba(0,34,68,.22);
+        }
+        .gnb-logo {
+            font-size: 16px; font-weight: 800; letter-spacing: .3px;
+            cursor: pointer; user-select: none; transition: opacity .2s; line-height: 1.3;
+        }
+        .gnb-logo span { display: block; font-size: 11px; font-weight: 400; opacity: .75; margin-top: 1px; }
+        .gnb-logo:hover { opacity: .82; }
+        .gnb-back {
+            background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22);
+            color: #fff; padding: 6px 16px; border-radius: 8px;
+            font-size: 12px; font-weight: 700; cursor: pointer; transition: background .18s;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .gnb-back:hover { background: rgba(255,255,255,.26); }
+
+        /* ── PAGE WRAP ── */
+        .page-wrap { flex: 1; max-width: 680px; margin: 0 auto; padding: 28px 20px; width: 100%; }
+
+        /* ── PAGE HEADER ── */
+        .page-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .page-title { font-size: 20px; font-weight: 800; color: #0f172a; }
+        .mark-all-btn {
+            background: #eff6ff; border: 1.5px solid #bfdbfe; color: #1d4ed8;
+            padding: 7px 16px; border-radius: 10px; font-size: 12px; font-weight: 700;
+            cursor: pointer; transition: all .18s;
+        }
+        .mark-all-btn:hover { background: #dbeafe; border-color: #93c5fd; }
+
+        /* ── SECTION ── */
+        .notif-section { margin-bottom: 18px; border-radius: 18px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,51,102,.07); }
+        .section-label {
+            display: flex; align-items: center; gap: 8px;
+            padding: 12px 18px 10px;
+            font-size: 11px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase;
+            border-bottom: 1px solid;
+        }
+        .section-count {
+            margin-left: auto; font-size: 10px; font-weight: 700;
+            padding: 2px 8px; border-radius: 999px;
+        }
+
+        /* 읽지 않은 섹션: 연한 파란 핑크 */
+        .section-unread { background: #fff0f0; }
+        .section-unread .section-label { background: #fee2e2; border-bottom-color: #fecaca; color: #b91c1c; }
+        .section-unread .section-count { background: #fecaca; color: #991b1b; }
+
+        /* 읽은 섹션: 흰색 */
+        .section-read { background: #fff; }
+        .section-read .section-label { background: #f8fafc; border-bottom-color: #e2e8f0; color: #64748b; }
+        .section-read .section-count { background: #e2e8f0; color: #475569; }
+
+        /* ── NOTIFICATION ITEM ── */
+        .notif-item {
+            display: flex; align-items: flex-start; gap: 12px;
+            padding: 14px 18px;
+            border-bottom: 1px solid;
+            cursor: default;
+            transition: background .14s;
+        }
+        .section-unread .notif-item { border-bottom-color: #fee2e2; }
+        .section-unread .notif-item:hover { background: #fee2e2; }
+        .section-read .notif-item { border-bottom-color: #f1f5f9; }
+        .section-read .notif-item:hover { background: #f8fafc; }
+        .notif-item:last-child { border-bottom: none; }
+
+        .notif-item-icon {
+            width: 36px; height: 36px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 17px; flex-shrink: 0; margin-top: 1px;
+        }
+        .icon-관심부서  { background: #eff6ff; }
+        .icon-마감임박  { background: #fff7ed; }
+        .icon-결과발표  { background: #f5f3ff; }
+        .icon-공고업데이트 { background: #ecfdf5; }
+        .icon-공고삭제  { background: #fef2f2; }
+        .icon-default  { background: #f1f5f9; }
+
+        .notif-item-body { flex: 1; min-width: 0; }
+        .notif-item-msg {
+            font-size: 13px; line-height: 1.55; color: #1e293b; word-break: break-word;
+        }
+        .section-read .notif-item-msg { color: #64748b; }
+        .notif-item-meta { margin-top: 4px; display: flex; align-items: center; gap: 8px; }
+        .notif-item-time { font-size: 11px; color: #94a3b8; }
+        .notif-type-badge {
+            font-size: 10px; font-weight: 700; padding: 2px 7px;
+            border-radius: 999px; white-space: nowrap;
+        }
+        .type-관심부서   { background: #eff6ff; color: #1d4ed8; }
+        .type-마감임박   { background: #fff7ed; color: #c2410c; }
+        .type-결과발표   { background: #f5f3ff; color: #6d28d9; }
+        .type-공고업데이트 { background: #ecfdf5; color: #065f46; }
+        .type-공고삭제  { background: #fef2f2; color: #b91c1c; }
+        .type-default   { background: #f1f5f9; color: #475569; }
+
+        /* ── EMPTY STATE ── */
+        .empty-state {
+            padding: 52px 20px; text-align: center;
+            background: #fff; border-radius: 18px;
+            box-shadow: 0 2px 10px rgba(0,51,102,.07);
+        }
+        .empty-state-icon { font-size: 44px; margin-bottom: 12px; }
+        .empty-state-msg  { font-size: 14px; font-weight: 600; color: #64748b; }
+        .empty-state-sub  { font-size: 12px; color: #94a3b8; margin-top: 6px; }
+
+        /* ── LOADING ── */
+        .loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 60px; }
+        .spinner { width: 22px; height: 22px; border: 3px solid #e2e8f0; border-top-color: #003366; border-radius: 50%; animation: spin .7s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── FOOTER ── */
+        footer { background: linear-gradient(135deg, #002244, #003a6e); color: rgba(255,255,255,.5); padding: 16px 24px; text-align: center; font-size: 11px; margin-top: auto; }
+
+        @media (max-width: 600px) {
+            .gnb { padding: 0 16px; height: 56px; }
+            .gnb-logo { font-size: 13px; }
+            .page-wrap { padding: 18px 12px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── GNB ── -->
+<header class="gnb">
+    <div class="gnb-logo" onclick="window.location.href='./학생main.html'">
+        숙명여대 국가근로장학생 선발 시스템
+        <span>알림 센터</span>
+    </div>
+    <button class="gnb-back" onclick="window.location.href='./학생main.html'">
+        ← 대시보드로
+    </button>
+</header>
+
+<!-- ── MAIN ── -->
+<div class="page-wrap">
+    <div class="page-header">
+        <h1 class="page-title">🔔 알림 센터</h1>
+        <button class="mark-all-btn" onclick="markAllRead()">전체 읽음</button>
+    </div>
+
+    <div id="notif-root">
+        <div class="loading"><div class="spinner"></div><span style="font-size:13px;color:#64748b;">알림을 불러오는 중...</span></div>
+    </div>
+</div>
+
+<footer>© 숙명여자대학교 국가근로장학생 선발 시스템</footer>
+
+<script>
+// ── FIREBASE ────────────────────────────────────────────
+const firebaseConfig = {
+    apiKey: 'AIzaSyA2GmvQsdcUOPCBYGJIZeAb_5jrPyGVDbw',
+    authDomain: 'websys-5c127.firebaseapp.com',
+    projectId: 'websys-5c127',
+    storageBucket: 'websys-5c127.firebasestorage.app',
+    messagingSenderId: '424465597614',
+    appId: '1:424465597614:web:e7b29828a05a38c97e593f'
+};
+try { firebase.initializeApp(firebaseConfig); } catch(e) {}
+const db = firebase.firestore();
+
+// ── CONSTANTS ───────────────────────────────────────────
+const LOCAL_NOTIF_KEY = 'student_local_notifications';
+
+const TYPE_META = {
+    '관심부서':   { icon: '🔔', iconCls: 'icon-관심부서',   badgeCls: 'type-관심부서'   },
+    '마감임박':   { icon: '⏰', iconCls: 'icon-마감임박',   badgeCls: 'type-마감임박'   },
+    '결과발표':   { icon: '📋', iconCls: 'icon-결과발표',   badgeCls: 'type-결과발표'   },
+    '공고업데이트': { icon: '✏️', iconCls: 'icon-공고업데이트', badgeCls: 'type-공고업데이트' },
+    '공고삭제':    { icon: '🗑️', iconCls: 'icon-공고삭제',   badgeCls: 'type-공고삭제'   },
+    read:        { icon: '📖', iconCls: 'icon-default',    badgeCls: 'type-default'   },
+    accepted:    { icon: '✅', iconCls: 'icon-결과발표',   badgeCls: 'type-결과발표'   },
+    rejected:    { icon: '❌', iconCls: 'icon-결과발표',   badgeCls: 'type-결과발표'   },
+    pending:     { icon: '🔶', iconCls: 'icon-마감임박',   badgeCls: 'type-마감임박'   },
+};
+function getTypeMeta(type) { return TYPE_META[type] ?? { icon: '🔔', iconCls: 'icon-default', badgeCls: 'type-default' }; }
+
+// ── HELPERS ────────────────────────────────────────────
+function getLocalNotifs() {
+    try { return JSON.parse(localStorage.getItem(LOCAL_NOTIF_KEY) || '[]'); } catch(e) { return []; }
+}
+function saveLocalNotifs(list) {
+    try { localStorage.setItem(LOCAL_NOTIF_KEY, JSON.stringify(list)); } catch(e) {}
+}
+
+/* Firestore Timestamp / Date / string → Date */
+function toDate(v) {
+    if (!v) return null;
+    if (typeof v.toDate === 'function') return v.toDate();
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? null : d;
+}
+
+/* 상대 시간 */
+function relTime(raw) {
+    if (!raw) return '';
+    const d    = toDate(raw);
+    if (!d) return '';
+    const diff = Math.max(0, Date.now() - d.getTime());
+    const m    = Math.floor(diff / 60_000);
+    if (m < 1)  return '방금 전';
+    if (m < 60) return `${m}분 전`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}시간 전`;
+    return `${Math.floor(h / 24)}일 전`;
+}
+
+/* 알림 아이템 HTML */
+function renderItem(n) {
+    const meta = getTypeMeta(n.type);
+    const typeName = n.type || '알림';
+    return `
+        <div class="notif-item">
+            <div class="notif-item-icon ${meta.iconCls}">${meta.icon}</div>
+            <div class="notif-item-body">
+                <div class="notif-item-msg">${escHtml(n.message || '')}</div>
+                <div class="notif-item-meta">
+                    <span class="notif-type-badge ${meta.badgeCls}">${escHtml(typeName)}</span>
+                    <span class="notif-item-time">${relTime(n.createdAt)}</span>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function escHtml(v) {
+    return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* 알림 리스트 렌더링 */
+function renderNotifications(all) {
+    const root = document.getElementById('notif-root');
+
+    if (!all.length) {
+        root.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-state-icon">🔕</div>
+                <div class="empty-state-msg">새로운 알림이 없습니다.</div>
+                <div class="empty-state-sub">관심부서를 설정하거나 지원서를 제출하면<br>관련 알림이 여기에 표시됩니다.</div>
+            </div>`;
+        return;
+    }
+
+    /*
+     * 정렬 기준:
+     *   ① 읽지 않음 먼저
+     *   ② 같은 읽음 상태 내에서 최신순 (createdAt desc)
+     */
+    const sorted = [...all].sort((a, b) => {
+        if (a.isRead !== b.isRead) return a.isRead ? 1 : -1;
+        const ta = (toDate(a.createdAt) ?? new Date(0)).getTime();
+        const tb = (toDate(b.createdAt) ?? new Date(0)).getTime();
+        return tb - ta;
+    });
+
+    const unread = sorted.filter(n => !n.isRead);
+    const read   = sorted.filter(n =>  n.isRead);
+    let html = '';
+
+    if (unread.length) {
+        html += `
+        <div class="notif-section section-unread">
+            <div class="section-label">
+                읽지 않은 알림
+                <span class="section-count">${unread.length}</span>
+            </div>
+            ${unread.map(renderItem).join('')}
+        </div>`;
+    }
+
+    if (read.length) {
+        html += `
+        <div class="notif-section section-read">
+            <div class="section-label">
+                읽은 알림
+                <span class="section-count">${read.length}</span>
+            </div>
+            ${read.map(renderItem).join('')}
+        </div>`;
+    }
+
+    root.innerHTML = html;
+}
+
+/* 전체 읽음 처리 */
+function markAllRead() {
+    // ① 로컬 알림 일괄 읽음
+    saveLocalNotifs(getLocalNotifs().map(n => ({ ...n, isRead: true })));
+
+    // ② Firebase 일괄 읽음 (fire-and-forget)
+    const studentId = getStudentId();
+    if (studentId) {
+        db.collection('notifications')
+            .where('recipientId', '==', studentId)
+            .where('isRead', '==', false)
+            .get()
+            .then(snap => {
+                if (!snap.size) return;
+                const batch = db.batch();
+                snap.docs.forEach(d => batch.update(d.ref, { isRead: true }));
+                return batch.commit();
+            })
+            .catch(e => console.warn('알림 읽음 처리 실패:', e.message));
+    }
+
+    // ③ 화면 즉시 갱신 (로컬 변경만으로도 충분)
+    loadAndRender();
+}
+
+function getStudentId() {
+    try {
+        const raw = sessionStorage.getItem('studentUser');
+        if (!raw) return null;
+        const u = JSON.parse(raw);
+        return u.studentId ?? u.id ?? null;
+    } catch(e) { return null; }
+}
+
+// Firebase + 로컬 통합 렌더링 헬퍼 (onSnapshot 콜백 및 markAllRead에서 공통 사용)
+function mergeAndRender(fbNotifs) {
+    const localNotifs = getLocalNotifs();
+    /*
+     * 중복 제거: Firebase 결과 우선
+     * - 로컬 알림 id는 'lnotif_' prefix라 Firebase ID와 겹치지 않음
+     * - 결과발표 타입은 Firebase가 정본 → 같은 공고 ID의 로컬 알림 제거
+     */
+    const fbAnnIds = new Set(fbNotifs.map(n => n.announcementId).filter(Boolean));
+    const dedupedLocal = localNotifs.filter(n =>
+        !(n.type === '결과발표' && n.announcementId && fbAnnIds.has(n.announcementId))
+    );
+    renderNotifications([...fbNotifs, ...dedupedLocal]);
+}
+
+// onSnapshot 구독 핸들 (페이지 이탈 시 정리용)
+let notifUnsub = null;
+
+/**
+ * Firebase + 로컬 알림 실시간 구독 및 렌더링
+ * - onSnapshot: 새 알림이 Firebase에 추가되면 즉시 화면 갱신
+ * - 오류 시 로컬 알림만으로 폴백 렌더링
+ */
+function startNotifListener() {
+    const studentId = getStudentId();
+
+    // 로컬 알림 먼저 즉시 표시 (Firebase 응답 전 빈 화면 방지)
+    mergeAndRender([]);
+
+    if (!studentId) return;
+
+    if (notifUnsub) { notifUnsub(); notifUnsub = null; }
+
+    try {
+        notifUnsub = db.collection('notifications')
+            .where('recipientId', '==', studentId)
+            .orderBy('createdAt', 'desc')
+            .onSnapshot(snap => {
+                const fbNotifs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                mergeAndRender(fbNotifs);
+            }, err => {
+                console.warn('알림 실시간 구독 실패, 로컬만 표시:', err.message);
+                mergeAndRender([]);
+            });
+    } catch(e) {
+        mergeAndRender([]);
+    }
+}
+
+// loadAndRender: markAllRead()에서 호출하므로 유지 (내부적으로 startNotifListener 재실행)
+function loadAndRender() { startNotifListener(); }
+
+// ── INIT ───────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+    /*
+     * 알림 페이지 진입 = 알림 확인한 것으로 간주
+     * 로컬 알림 전체 읽음 처리 후 실시간 구독 시작
+     */
+    saveLocalNotifs(getLocalNotifs().map(n => ({ ...n, isRead: true })));
+    startNotifListener();
+});
+</script>
+</body>
+</html>

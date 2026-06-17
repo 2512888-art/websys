@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>지원자 상세 - 숙명여대 근로장학 선발 시스템</title>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Noto Sans KR', system-ui, sans-serif; background: #edf2f7; color: #334155; min-height: 100vh; }
+
+        /* ── HEADER ── */
+        .site-header { background: linear-gradient(135deg, #002244 0%, #003366 100%); color: #fff; padding: 16px 28px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(0,34,68,.18); }
+        .site-header h1 { font-size: 17px; font-weight: 700; cursor: pointer; user-select: none; transition: opacity .18s; }
+        .site-header h1:hover { opacity: .82; }
+        .header-right { display: flex; align-items: center; gap: 16px; }
+        .dept-tag { background: rgba(255,255,255,.12); border-radius: 999px; padding: 5px 14px; font-size: 13px; color: #dbeafe; }
+        .logout-btn { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); color: #fff; padding: 7px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .18s; }
+        .logout-btn:hover { background: rgba(255,255,255,.24); }
+
+        /* ── LAYOUT ── */
+        .page-wrap { max-width: 1200px; margin: 0 auto; padding: 28px 24px 48px; }
+        .back-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 10px; background: #fff; border: 1px solid #cbd5e1; color: #334155; font-size: 13px; font-weight: 600; cursor: pointer; transition: all .18s; margin-bottom: 22px; text-decoration: none; }
+        .back-btn:hover { background: #eff6ff; border-color: #003366; color: #003366; }
+
+        /* ── INFO BANNER ── */
+        .info-banner { background: linear-gradient(135deg, #002244, #003a6e); border-radius: 18px; padding: 24px 28px; margin-bottom: 22px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+        .banner-title { flex: 1; min-width: 0; }
+        .banner-eyebrow { font-size: 11px; font-weight: 700; color: #93c5fd; letter-spacing: .8px; text-transform: uppercase; margin-bottom: 4px; }
+        .banner-main { font-size: 20px; font-weight: 900; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .banner-sub { font-size: 13px; color: #bfdbfe; margin-top: 3px; }
+        .banner-badges { display: flex; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+        .badge { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+        .badge-unread  { background: #fee2e2; color: #b91c1c; }
+        .badge-read    { background: #ede9fe; color: #5b21b6; }
+        .badge-pending { background: #fef3c7; color: #92400e; }
+        .badge-accepted{ background: #dcfce7; color: #14532d; }
+        .badge-rejected{ background: #ffe4e6; color: #9f1239; }
+
+        /* ── CONTENT GRID ── */
+        .content-grid { display: grid; grid-template-columns: 1fr 420px; gap: 20px; align-items: start; }
+
+        /* ── CARD ── */
+        .card { background: #fff; border: 1px solid #cfe3f8; border-radius: 16px; box-shadow: 0 2px 8px rgba(0,51,102,.06); overflow: hidden; margin-bottom: 20px; }
+        .card:last-child { margin-bottom: 0; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 22px 13px; border-bottom: 1px solid #e2e8f0; }
+        .card-title { font-size: 14px; font-weight: 800; color: #003366; }
+        .card-meta  { font-size: 12px; color: #94a3b8; }
+
+        /* ── APPLICANT INFO ── */
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 18px 22px; }
+        .info-item { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 14px; }
+        .info-lbl { font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+        .info-val { font-size: 14px; font-weight: 700; color: #0f172a; }
+
+        /* ── COVER LETTER ── */
+        .cover-body { padding: 18px 22px; }
+        .cover-text { font-size: 14px; line-height: 1.9; color: #0f172a; white-space: pre-wrap; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 18px; min-height: 200px; }
+
+        /* ── SCHEDULE GRID ── */
+        .sched-wrap { padding: 14px 18px 18px; }
+        .sched-grid {
+            display: grid;
+            grid-template-columns: 52px repeat(7, 1fr);
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            overflow: hidden;
+            user-select: none;
+        }
+        .sc { border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; }
+        .sc:nth-child(8n) { border-right: none; }
+        .sc.last-row { border-bottom: none; }
+        .sc-day-hdr { background: #eff6ff; color: #003366; font-weight: 800; font-size: 11px; text-align: center; padding: 9px 4px; }
+        .sc-time-hdr { background: #f8fafc; color: #64748b; font-weight: 700; font-size: 10px; text-align: center; padding: 9px 2px; line-height: 1.2; }
+        .sc-slot { min-height: 30px; background: #fff; }
+        .sc-slot.sc-student  { background: #a78bfa; position: relative; }
+        .sc-slot.sc-student::after  { content: '✔'; color: #fff; font-size: 10px; font-weight: 900; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); pointer-events: none; }
+        .sc-slot.sc-preferred { background: #e0f2fe; }
+        .sc-slot.sc-match { background: #059669; position: relative; }
+        .sc-slot.sc-match::after { content: '★'; color: #fff; font-size: 10px; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); pointer-events: none; }
+        .sched-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+        .leg { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #64748b; }
+        .leg-dot { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; }
+        .sched-score { margin-top: 10px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 700; color: #003366; }
+
+        /* ── STATUS UPDATE ── */
+        .status-wrap { padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
+        .status-label { font-size: 13px; font-weight: 700; color: #334155; }
+        .status-select { width: 100%; padding: 11px 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 14px; font-weight: 600; background: #fff; color: #0f172a; cursor: pointer; appearance: auto; }
+        .status-select:focus { outline: none; border-color: #003366; box-shadow: 0 0 0 3px rgba(0,51,102,.1); }
+        .save-btn { padding: 13px; border-radius: 12px; background: linear-gradient(135deg, #003366, #1a5fa8); color: #fff; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: all .18s; }
+        .save-btn:hover { background: linear-gradient(135deg, #001f3d, #003366); transform: translateY(-1px); }
+        .save-btn:disabled { background: #e2e8f0; color: #94a3b8; cursor: not-allowed; transform: none; }
+
+        /* ── LOADING / ERROR ── */
+        .state-center { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; padding: 80px 20px; color: #64748b; font-size: 14px; text-align: center; }
+        .spinner { width: 32px; height: 32px; border: 4px solid #e2e8f0; border-top-color: #003366; border-radius: 50%; animation: spin .7s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── TOAST ── */
+        @keyframes tIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* ── RESPONSIVE ── */
+        @media (max-width: 900px) {
+            .content-grid { grid-template-columns: 1fr; }
+            .info-grid { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 600px) {
+            .site-header { padding: 14px 16px; }
+            .site-header h1 { font-size: 14px; }
+            .page-wrap { padding: 16px 14px 32px; }
+            .info-grid { grid-template-columns: 1fr; }
+            .dept-tag { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header class="site-header">
+    <h1 onclick="window.location.href='교직원main.html'">숙명여대 근로장학 선발 시스템 (교직원)</h1>
+    <div class="header-right">
+        <span class="dept-tag" id="dept-label">장학팀</span>
+        <button class="logout-btn" onclick="handleLogout()">로그아웃</button>
+    </div>
+</header>
+
+<!-- ── MAIN ── -->
+<div class="page-wrap" id="main-wrap">
+    <a class="back-btn" onclick="history.back()">← 지원자 목록으로</a>
+
+    <!-- 로딩 상태 -->
+    <div id="loading-view">
+        <div class="state-center"><div class="spinner"></div>지원서를 불러오는 중입니다...</div>
+    </div>
+
+    <!-- 본문 (로드 후 표시) -->
+    <div id="content-view" style="display:none;">
+
+        <!-- ── 상단 배너 ── -->
+        <div class="info-banner">
+            <div class="banner-title">
+                <div class="banner-eyebrow">지원자 상세</div>
+                <div class="banner-main" id="banner-title">—</div>
+                <div class="banner-sub"  id="banner-sub">—</div>
+            </div>
+            <div class="banner-badges">
+                <span class="badge" id="badge-read">—</span>
+                <span class="badge" id="badge-status">—</span>
+            </div>
+        </div>
+
+        <!-- ── 2단 그리드 ── -->
+        <div class="content-grid">
+
+            <!-- 좌측: 지원자 정보 + 자기소개서 -->
+            <div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">👤 지원자 정보</span>
+                    </div>
+                    <div class="info-grid" id="applicant-info"></div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">📝 자기소개서</span>
+                        <span class="card-meta" id="cover-len"></span>
+                    </div>
+                    <div class="cover-body">
+                        <div class="cover-text" id="cover-letter"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 우측: 시간표 + 상태 관리 -->
+            <div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">📅 근무 가능 시간표</span>
+                        <span class="card-meta" id="sched-count"></span>
+                    </div>
+                    <div class="sched-wrap">
+                        <div class="sched-grid" id="sched-grid"></div>
+                        <div class="sched-legend">
+                            <div class="leg"><div class="leg-dot" style="background:#a78bfa;"></div>학생 선택</div>
+                            <div class="leg"><div class="leg-dot" style="background:#e0f2fe;border:1px solid #bae6fd;"></div>우대 시간대</div>
+                            <div class="leg"><div class="leg-dot" style="background:#059669;"></div>매칭</div>
+                        </div>
+                        <div class="sched-score" id="sched-score" style="display:none;"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">⚖️ 심사 결과 관리</span>
+                    </div>
+                    <div class="status-wrap">
+                        <div class="status-label">심사 결과를 선택하고 저장하세요.</div>
+                        <select class="status-select" id="status-select">
+                            <option value="pending">🔶 심사 중 (보류)</option>
+                            <option value="accepted">🟢 합격</option>
+                            <option value="rejected">🔴 탈락</option>
+                        </select>
+                        <button class="save-btn" id="save-btn" onclick="saveStatus()">결과 저장하기</button>
+                    </div>
+                </div>
+            </div>
+
+        </div><!-- /content-grid -->
+    </div><!-- /content-view -->
+</div><!-- /page-wrap -->
+
+<script>
+/* ── FIREBASE ── */
+const firebaseConfig = {
+    apiKey: 'AIzaSyA2GmvQsdcUOPCBYGJIZeAb_5jrPyGVDbw',
+    authDomain: 'websys-5c127.firebaseapp.com',
+    projectId: 'websys-5c127',
+    storageBucket: 'websys-5c127.firebasestorage.app',
+    messagingSenderId: '424465597614',
+    appId: '1:424465597614:web:e7b29828a05a38c97e593f'
+};
+try { firebase.initializeApp(firebaseConfig); } catch(e) {}
+const db = firebase.firestore();
+
+/* ── CONSTANTS ── */
+const DAYS  = ['월','화','수','목','금','토','일'];
+const HOURS = [9,10,11,12,13,14,15,16,17,18];
+const STATUS_META = {
+    pending:  { label: '심사 중',   cls: 'badge-pending'  },
+    accepted: { label: '합격',      cls: 'badge-accepted' },
+    rejected: { label: '탈락',      cls: 'badge-rejected' },
+    pass:     { label: '합격',      cls: 'badge-accepted' },
+    fail:     { label: '탈락',      cls: 'badge-rejected' }
+};
+const departmentMap = {
+    'scholarship@sookmyung.ac.kr': '장학팀',
+    'library@sookmyung.ac.kr':     '중앙도서관',
+    'tesol@sookmyung.ac.kr':       'TESOL 행정실'
+};
+
+/* ── STATE ── */
+const staffEmail = sessionStorage.getItem('adminStaffEmail') || 'scholarship@sookmyung.ac.kr';
+let appId   = null;
+let appData = null;
+let annData = null;
+
+/* ── HELPERS ── */
+function esc(v) { return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function parseDate(v) {
+    if (!v) return null;
+    if (typeof v.toDate === 'function') return v.toDate();
+    const d = new Date(v); return isNaN(d.getTime()) ? null : d;
+}
+function formatDate(v) {
+    const d = parseDate(v); if (!d) return '-';
+    return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`;
+}
+function showToast(msg, type = 'info') {
+    const colors = { success:'#10b981', error:'#ef4444', info:'#003366', warn:'#f59e0b' };
+    const el = document.createElement('div');
+    el.style.cssText = [
+        'position:fixed','bottom:24px','right:24px','z-index:9999',
+        `background:${colors[type]||colors.info}`,
+        'color:#fff','padding:13px 20px','border-radius:12px',
+        'font-size:13px','font-weight:600',
+        'box-shadow:0 4px 20px rgba(0,0,0,.2)',
+        'max-width:320px','line-height:1.5','animation:tIn .3s ease'
+    ].join(';');
+    el.textContent = msg;
+    if (!document.getElementById('_tst')) {
+        const s = document.createElement('style'); s.id='_tst';
+        s.textContent='@keyframes tIn{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}';
+        document.head.appendChild(s);
+    }
+    document.body.appendChild(el);
+    setTimeout(() => { el.style.transition='opacity .3s'; el.style.opacity='0'; setTimeout(()=>el.remove(),320); }, 3200);
+}
+
+/* ── LOAD ── */
+async function loadApplication() {
+    appId = new URLSearchParams(window.location.search).get('id');
+    if (!appId) { showError('URL에 지원서 ID가 없습니다.'); return; }
+
+    try {
+        const doc = await db.collection('applications').doc(appId).get();
+        if (!doc.exists) { showError('지원서를 찾을 수 없습니다.'); return; }
+        appData = { id: doc.id, ...doc.data() };
+
+        // 읽지 않은 경우 읽음 처리
+        if (!appData.read && !appData.isRead) {
+            db.collection('applications').doc(appId).update({
+                read: true, isRead: true,
+                viewedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }).catch(e => console.warn('읽음 저장 실패:', e.message));
+
+            // 학생에게 열람 알림
+            const recipientId = appData.studentId ?? appData.studentNumber ?? null;
+            if (recipientId) {
+                db.collection('notifications').add({
+                    recipientId,
+                    type:              'read',
+                    announcementId:    appData.announcementId    ?? '',
+                    announcementTitle: appData.announcementTitle ?? '',
+                    message:           `[${appData.announcementTitle ?? '공고'}] 교직원이 지원서를 열람했습니다.`,
+                    isRead:            false,
+                    sentBy:            staffEmail,
+                    createdAt:         firebase.firestore.FieldValue.serverTimestamp()
+                }).catch(() => {});
+            }
+
+            appData.read = true;
+        }
+
+        // 공고 데이터 로드
+        if (appData.announcementId) {
+            try {
+                const annDoc = await db.collection('announcements').doc(appData.announcementId).get();
+                if (annDoc.exists) annData = annDoc.data();
+            } catch(e) { /* 공고 없어도 지원서는 표시 */ }
+        }
+
+        render();
+    } catch(e) {
+        showError('지원서를 불러오지 못했습니다: ' + e.message);
+    }
+}
+
+function showError(msg) {
+    document.getElementById('loading-view').innerHTML =
+        `<div class="state-center"><span style="font-size:40px">⚠️</span><div>${esc(msg)}</div></div>`;
+}
+
+/* ── RENDER ── */
+function render() {
+    document.getElementById('loading-view').style.display = 'none';
+    document.getElementById('content-view').style.display = 'block';
+
+    const a = appData;
+    const isRead = Boolean(a.read ?? a.isRead ?? a.viewedAt);
+    const status = a.selectionStatus ?? a.applicationStatus ?? a.status ?? 'pending';
+
+    // 배너
+    document.getElementById('banner-title').textContent = a.announcementTitle ?? a.announcementId ?? '—';
+    document.getElementById('banner-sub').textContent   =
+        `지원자: ${a.studentName ?? a.applicantName ?? '-'}  |  지원일: ${formatDate(a.submittedAt ?? a.createdAt)}`;
+
+    const readEl = document.getElementById('badge-read');
+    readEl.textContent = isRead ? '🟣 읽음' : '🔴 미열람';
+    readEl.className   = 'badge ' + (isRead ? 'badge-read' : 'badge-unread');
+
+    const sm = STATUS_META[status] ?? STATUS_META.pending;
+    const statusEl = document.getElementById('badge-status');
+    statusEl.textContent = sm.label;
+    statusEl.className   = 'badge ' + sm.cls;
+
+    // 지원자 정보 카드
+    document.getElementById('applicant-info').innerHTML = [
+        ['이름',   a.studentName ?? a.applicantName ?? '-'],
+        ['학번',   a.studentNumber ?? a.studentId ?? '-'],
+        ['전공',   a.studentMajor ?? '-'],
+        ['이메일', a.email ?? '-'],
+        ['담당부서', a.departmentName ?? departmentMap[a.department] ?? '-'],
+        ['공고제목', a.announcementTitle ?? '-']
+    ].map(([lbl, val]) => `
+        <div class="info-item">
+            <div class="info-lbl">${esc(lbl)}</div>
+            <div class="info-val">${esc(val)}</div>
+        </div>`).join('');
+
+    // 자기소개서
+    const cl = a.coverLetter ?? '';
+    document.getElementById('cover-letter').textContent = cl || '(자기소개서 없음)';
+    document.getElementById('cover-len').textContent    = `${cl.length.toLocaleString()}자`;
+
+    // 시간표
+    renderSchedule();
+
+    // 상태 선택
+    document.getElementById('status-select').value = status;
+}
+
+/* ── SCHEDULE GRID ── */
+function renderSchedule() {
+    const a          = appData;
+    const preferred  = annData?.preferredTimetable ?? [];
+    const prefSet    = new Set(preferred.map(p => `${p.dayIndex ?? p.day}-${p.hour}`));
+
+    // schedule 2D array 우선 사용, 없으면 availableSlots flat array
+    const selected2D = Array.from({ length: 7 }, () => Array(10).fill(false));
+    if (Array.isArray(a.schedule) && a.schedule.length === 7) {
+        a.schedule.forEach((row, di) => {
+            if (!Array.isArray(row)) return;
+            row.forEach((val, hi) => { if (val) selected2D[di][hi] = true; });
+        });
+    } else {
+        const slots = a.availableSlots ?? a.availableTimetable ?? a.availableTimes ?? a.timetable ?? [];
+        slots.forEach(s => {
+            const di = typeof s.dayIndex === 'number' ? s.dayIndex : parseInt(s.dayIndex);
+            const hi = HOURS.indexOf(typeof s.hour === 'number' ? s.hour : parseInt(s.hour));
+            if (di >= 0 && di < 7 && hi >= 0) selected2D[di][hi] = true;
+        });
+    }
+
+    const lastHour = HOURS[HOURS.length - 1];
+    let html = '';
+
+    // 헤더 행
+    html += '<div class="sc sc-day-hdr" style="background:#f8fafc;"></div>';
+    DAYS.forEach(d => { html += `<div class="sc sc-day-hdr">${d}</div>`; });
+
+    // 시간 행
+    HOURS.forEach((hour, hi) => {
+        const isLast = hour === lastHour;
+        const lc = isLast ? ' last-row' : '';
+        html += `<div class="sc sc-time-hdr${lc}">${hour}:00</div>`;
+        DAYS.forEach((_, di) => {
+            const isSelected  = selected2D[di][hi];
+            const isPreferred = prefSet.has(`${di}-${hour}`);
+            const isMatch     = isSelected && isPreferred;
+            let cls = `sc sc-slot${lc}`;
+            if (isMatch)          cls += ' sc-match';
+            else if (isSelected)  cls += ' sc-student';
+            else if (isPreferred) cls += ' sc-preferred';
+            html += `<div class="${cls}"></div>`;
+        });
+    });
+
+    document.getElementById('sched-grid').innerHTML = html;
+
+    // 매칭 점수
+    const totalSelected = selected2D.flat().filter(Boolean).length;
+    const matchCount    = preferred.length
+        ? selected2D.flat().filter((v, idx) => {
+            const di = Math.floor(idx / 10), hi = idx % 10;
+            return v && prefSet.has(`${di}-${HOURS[hi]}`);
+        }).length
+        : 0;
+
+    document.getElementById('sched-count').textContent = `${totalSelected}개 선택`;
+    const scoreEl = document.getElementById('sched-score');
+    if (preferred.length) {
+        scoreEl.textContent = `시간표 매칭 점수: ${matchCount}점 / ${preferred.length}점`;
+        scoreEl.style.display = 'block';
+    }
+}
+
+/* ── SAVE STATUS ── */
+async function saveStatus() {
+    const btn    = document.getElementById('save-btn');
+    const select = document.getElementById('status-select');
+    const newStatus = select.value;
+
+    btn.disabled = true;
+    btn.textContent = '저장 중...';
+
+    try {
+        await db.collection('applications').doc(appId).update({
+            selectionStatus:   newStatus,
+            applicationStatus: newStatus,
+            status:            newStatus,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        // 배너 배지 갱신
+        const sm = STATUS_META[newStatus] ?? STATUS_META.pending;
+        const statusEl = document.getElementById('badge-status');
+        statusEl.textContent = sm.label;
+        statusEl.className   = 'badge ' + sm.cls;
+        appData.selectionStatus = newStatus;
+
+        // 합격자 결정 시 학생에게 알림 (optional)
+        if ((newStatus === 'accepted' || newStatus === 'rejected') && appData.studentId) {
+            try {
+                await db.collection('notifications').add({
+                    recipientId:   appData.studentId,
+                    type:          newStatus === 'accepted' ? 'pass' : 'fail',
+                    announcementId: appData.announcementId ?? '',
+                    announcementTitle: appData.announcementTitle ?? '',
+                    message: newStatus === 'accepted'
+                        ? `${appData.announcementTitle ?? '공고'}에 합격하셨습니다! 🎉`
+                        : `${appData.announcementTitle ?? '공고'} 심사 결과 안내입니다.`,
+                    isRead: false,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+            } catch(e) { /* 알림 실패는 무시 */ }
+        }
+
+        showToast('심사 결과가 저장되었습니다.', 'success');
+    } catch(e) {
+        showToast('저장에 실패했습니다: ' + e.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '결과 저장하기';
+    }
+}
+
+/* ── INIT ── */
+document.getElementById('dept-label').textContent = departmentMap[staffEmail] || '관리자';
+
+function handleLogout() {
+    if (confirm('로그아웃하시겠습니까?')) {
+        sessionStorage.removeItem('adminStaffEmail');
+        window.location.href = '교직원로그인.html';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', loadApplication);
+</script>
+</body>
+</html>

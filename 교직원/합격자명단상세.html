@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>합격자 명단 상세 - 숙명여대 근로장학 선발 시스템</title>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Noto Sans KR', Inter, system-ui, sans-serif;
+            background: #f1f5f9; color: #334155; min-height: 100vh;
+        }
+
+        /* ── HEADER ── */
+        .site-header {
+            background: linear-gradient(135deg, #002244 0%, #003366 100%);
+            color: #fff; padding: 0 28px; height: 64px;
+            display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; z-index: 100;
+            box-shadow: 0 4px 16px rgba(0,34,68,.22);
+        }
+        .site-header h1 { font-size: 16px; font-weight: 800; cursor: pointer; user-select: none; transition: opacity .18s; line-height: 1.3; }
+        .site-header h1 span { display: block; font-size: 11px; font-weight: 400; opacity: .75; margin-top: 1px; }
+        .site-header h1:hover { opacity: .82; }
+        .header-right { display: flex; align-items: center; gap: 18px; }
+        .dept-tag { background: rgba(255,255,255,.12); border-radius: 999px; padding: 5px 14px; font-size: 13px; color: #dbeafe; font-weight: 600; }
+        .logout-btn { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); color: #fff; padding: 7px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .18s; }
+        .logout-btn:hover { background: rgba(255,255,255,.26); }
+        .notif-wrap { cursor: pointer; }
+        .notif-icon { font-size: 21px; display: flex; align-items: center; transition: transform .2s; }
+        .notif-icon:hover { transform: scale(1.12); }
+
+        /* ── PAGE ── */
+        .page-wrap { max-width: 1200px; margin: 0 auto; padding: 28px 24px 48px; }
+
+        /* ── PAGE TITLE ROW ── */
+        .title-row {
+            display: flex; justify-content: space-between; align-items: flex-start;
+            gap: 16px; flex-wrap: wrap; margin-bottom: 22px;
+        }
+        .title-block { min-width: 0; }
+        .page-eyebrow { font-size: 11px; font-weight: 700; color: #1763a6; letter-spacing: .7px; text-transform: uppercase; margin-bottom: 5px; }
+        .page-title {
+            font-size: 22px; font-weight: 900; color: #0f172a;
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        }
+        .page-title-bracket { color: #1763a6; font-size: 20px; }
+        .page-title-ann {
+            color: #003366;
+            max-width: 600px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .page-title-suffix { color: #0f172a; white-space: nowrap; }
+
+        .back-btn {
+            display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
+            padding: 10px 18px; border-radius: 11px;
+            background: #fff; border: 1.5px solid #cbd5e1;
+            color: #475569; font-size: 13px; font-weight: 700;
+            cursor: pointer; transition: all .18s; white-space: nowrap;
+            text-decoration: none;
+        }
+        .back-btn:hover { background: #eff6ff; border-color: #003366; color: #003366; transform: translateX(-2px); }
+
+        /* ── STATS CHIPS ── */
+        .stats-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+        .s-chip {
+            background: #fff; border: 1px solid #d8e8f8; border-radius: 12px;
+            padding: 10px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 100px;
+        }
+        .s-lbl { font-size: 10px; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+        .s-val { font-size: 20px; font-weight: 900; color: #003366; }
+
+        /* ── SEARCH BAR ── */
+        .search-bar {
+            background: #fff; border: 1px solid #cfe3f8;
+            border-radius: 14px; padding: 14px 20px;
+            margin-bottom: 16px;
+            display: flex; align-items: center; gap: 12px;
+        }
+        .search-label { font-size: 13px; font-weight: 700; color: #003366; white-space: nowrap; }
+        .search-wrap  { position: relative; flex: 1; max-width: 360px; }
+        .search-input {
+            width: 100%; padding: 9px 36px 9px 14px;
+            border: 1px solid #b8d6f2; border-radius: 10px;
+            background: #f8fbff; font-size: 13px; font-family: inherit; color: #0f172a;
+            transition: all .2s;
+        }
+        .search-input:focus { outline: none; border-color: #003366; box-shadow: 0 0 0 3px rgba(0,51,102,.1); background: #fff; }
+        .search-input::placeholder { color: #94a3b8; }
+        .search-icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 15px; pointer-events: none; }
+        .search-clear {
+            position: absolute; right: 34px; top: 50%; transform: translateY(-50%);
+            font-size: 13px; color: #94a3b8; cursor: pointer; display: none;
+            width: 18px; height: 18px; align-items: center; justify-content: center;
+            background: #e2e8f0; border-radius: 50%;
+        }
+        .search-clear.show { display: flex; }
+        .result-info { font-size: 12px; color: #64748b; margin-left: auto; white-space: nowrap; }
+
+        /* ── TABLE CARD ── */
+        .table-card {
+            background: #fff; border: 1px solid #cfe3f8;
+            border-radius: 16px; overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,51,102,.06);
+        }
+        .table-scroll { overflow-x: auto; }
+
+        .tbl-head, .tbl-row {
+            display: flex; align-items: stretch;
+            min-width: 640px;
+        }
+        .tbl-head {
+            background: #eff6ff; border-bottom: 2px solid #cfe3f8;
+        }
+        .tbl-head > div {
+            padding: 12px 16px; font-size: 11px; font-weight: 800;
+            text-transform: uppercase; letter-spacing: .5px; color: #003366;
+            display: flex; align-items: center;
+        }
+        .tbl-row {
+            border-bottom: 1px solid #e2e8f0; min-height: 64px;
+            transition: background .14s;
+        }
+        .tbl-row:last-child { border-bottom: none; }
+        .tbl-row:hover { background: #f8fafc; }
+        .tbl-row > div {
+            padding: 12px 16px; font-size: 13px; color: #334155;
+            display: flex; align-items: center;
+        }
+
+        /* Column widths */
+        .col-num      { width: 52px;  flex-shrink: 0; justify-content: center; }
+        .col-name     { width: 170px; flex-shrink: 0; }
+        .col-phone    { width: 148px; flex-shrink: 0; }
+        .col-major    { flex: 1;      min-width: 0; }
+        .col-deadline { width: 130px; flex-shrink: 0; justify-content: center; }
+        .col-action   { width: 110px; flex-shrink: 0; justify-content: center; }
+
+        .name-main   { font-weight: 800; color: #0f172a; font-size: 13px; }
+        .name-id     { font-size: 11px; color: #94a3b8; margin-top: 2px; font-variant-numeric: tabular-nums; }
+        .phone-text  { font-size: 12px; color: #334155; font-variant-numeric: tabular-nums; letter-spacing: .3px; }
+        .deadline-text { font-size: 13px; font-weight: 700; color: #334155; font-variant-numeric: tabular-nums; }
+
+        /* highlight */
+        mark.hl { background: #fde68a; color: #92400e; border-radius: 3px; padding: 0 2px; font-weight: 700; }
+
+        /* ── VIEW BUTTON ── */
+        .view-btn {
+            background: linear-gradient(135deg, #003366, #1a5fa8);
+            color: #fff; border: none; border-radius: 8px;
+            padding: 7px 13px; font-size: 12px; font-weight: 700;
+            cursor: pointer; transition: all .18s; white-space: nowrap;
+        }
+        .view-btn:hover { background: linear-gradient(135deg, #001f3d, #003366); transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,51,102,.25); }
+
+        /* ── EMPTY / LOADING ── */
+        .state-row {
+            padding: 64px 24px; text-align: center;
+            font-size: 14px; color: #94a3b8; min-width: 640px;
+        }
+        .state-icon { font-size: 36px; margin-bottom: 10px; }
+        .spinner { width: 32px; height: 32px; border: 4px solid #e2e8f0; border-top-color: #003366; border-radius: 50%; animation: spin .7s linear infinite; margin: 0 auto 12px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── PAGINATION ── */
+        .pagination-bar {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 10px; padding: 13px 20px;
+            background: #f8fafc; border-top: 1px solid #e2e8f0;
+        }
+        .page-info { font-size: 12px; color: #64748b; }
+        .page-btns { display: flex; gap: 8px; }
+        .page-btn {
+            padding: 8px 18px; border: 1px solid #cbd5e1; border-radius: 10px;
+            background: #fff; font-size: 13px; font-weight: 700; color: #334155;
+            cursor: pointer; transition: all .18s;
+        }
+        .page-btn:hover:not(:disabled) { background: #eff6ff; border-color: #003366; color: #003366; }
+        .page-btn:disabled { background: #f1f5f9; color: #b8c8d8; cursor: not-allowed; opacity: .6; }
+
+        /* ── LOGOUT MODAL ── */
+        .lo-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1000; align-items: center; justify-content: center; }
+        .lo-overlay.show { display: flex; }
+        .lo-box { background: #fff; border-radius: 20px; padding: 28px 24px; width: min(90%,320px); box-shadow: 0 20px 60px rgba(0,0,0,.25); text-align: center; }
+        .lo-btns { display: flex; gap: 10px; margin-top: 20px; }
+        .lo-ok  { flex:1; padding:11px; border-radius:10px; background:#ef4444; color:#fff; border:none; font-size:13px; font-weight:700; cursor:pointer; }
+        .lo-ok:hover { background:#dc2626; }
+        .lo-no  { flex:1; padding:11px; border-radius:10px; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; font-size:13px; font-weight:700; cursor:pointer; }
+        .lo-no:hover { background:#e2e8f0; }
+
+        /* ── RESPONSIVE ── */
+        @media (max-width: 900px) {
+            .col-phone { width: 130px; }
+            .col-deadline { width: 110px; }
+        }
+        @media (max-width: 768px) {
+            .site-header { padding: 0 16px; }
+            .site-header h1 { font-size: 13px; }
+            .dept-tag { display: none; }
+            .page-wrap { padding: 18px 14px 36px; }
+            .page-title { font-size: 18px; }
+            .page-title-ann { max-width: 260px; }
+            .col-phone { display: none; }
+        }
+        @media (max-width: 480px) {
+            .col-deadline { display: none; }
+            .title-row { flex-direction: column; align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header class="site-header">
+    <h1 onclick="window.location.href='교직원main.html'">
+        숙명여대 근로장학 선발 시스템 (교직원)
+        <span>공고별 합격자 명단</span>
+    </h1>
+    <div class="header-right">
+        <span class="dept-tag" id="dept-label">장학팀</span>
+        <button class="logout-btn" onclick="openLogoutModal()">로그아웃</button>
+        <div class="notif-wrap"><div class="notif-icon">🔔</div></div>
+    </div>
+</header>
+
+<!-- ── LOADING ── -->
+<div id="loading-view" style="display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 64px);">
+    <div style="text-align:center;color:#64748b;font-size:14px;">
+        <div class="spinner"></div>명단을 불러오는 중입니다...
+    </div>
+</div>
+
+<!-- ── MAIN ── -->
+<div class="page-wrap" id="main-view" style="display:none;">
+
+    <!-- 타이틀 + 뒤로가기 -->
+    <div class="title-row">
+        <div class="title-block">
+            <p class="page-eyebrow">Accepted Applicants · Detail</p>
+            <h1 class="page-title">
+                <span class="page-title-bracket">[</span>
+                <span class="page-title-ann" id="page-ann-title">—</span>
+                <span class="page-title-bracket">]</span>
+                <span class="page-title-suffix">합격자 명단</span>
+            </h1>
+        </div>
+        <button class="back-btn" onclick="goBackToList()">← 합격자 명단 목록</button>
+    </div>
+
+    <!-- 요약 칩 -->
+    <div class="stats-row">
+        <div class="s-chip">
+            <span class="s-lbl">합격 인원</span>
+            <span class="s-val" id="stat-total">0</span>
+        </div>
+        <div class="s-chip">
+            <span class="s-lbl">검색 결과</span>
+            <span class="s-val" id="stat-filtered">0</span>
+        </div>
+        <div class="s-chip">
+            <span class="s-lbl">마감일</span>
+            <span class="s-val" id="stat-deadline" style="font-size:15px;padding-top:4px;">—</span>
+        </div>
+    </div>
+
+    <!-- 검색 바 -->
+    <div class="search-bar">
+        <span class="search-label">학생 이름</span>
+        <div class="search-wrap">
+            <input type="search" class="search-input" id="search-input"
+                   placeholder="이름으로 검색 (가나다순 유지)" autocomplete="off"
+                   oninput="onSearch()" />
+            <span class="search-icon">🔍</span>
+        </div>
+        <span class="result-info" id="result-info"></span>
+    </div>
+
+    <!-- 테이블 카드 -->
+    <div class="table-card">
+        <div class="table-scroll">
+            <div class="tbl-head">
+                <div class="col-num">#</div>
+                <div class="col-name">이름 (학번)</div>
+                <div class="col-phone">전화번호</div>
+                <div class="col-major">학과명</div>
+                <div class="col-deadline">마감일</div>
+                <div class="col-action">지원서 열람</div>
+            </div>
+            <div id="tbl-body">
+                <div class="state-row"><div class="spinner"></div>데이터를 불러오는 중...</div>
+            </div>
+        </div>
+
+        <!-- 페이지네이션 -->
+        <div class="pagination-bar" id="pagination-bar">
+            <span class="page-info" id="page-info">전체 0명</span>
+            <div class="page-btns">
+                <button class="page-btn" id="btn-prev" onclick="changePage(-1)" disabled>← 이전</button>
+                <button class="page-btn" id="btn-next" onclick="changePage(+1)" disabled>다음 →</button>
+            </div>
+        </div>
+    </div>
+
+</div><!-- /main-view -->
+
+<!-- ── 로그아웃 모달 ── -->
+<div class="lo-overlay" id="logout-modal">
+    <div class="lo-box">
+        <div style="font-size:36px;margin-bottom:10px;">👋</div>
+        <div style="font-size:16px;font-weight:800;color:#0f172a;margin-bottom:6px;">로그아웃 하시겠습니까?</div>
+        <div style="font-size:13px;color:#64748b;">로그인 페이지로 이동합니다.</div>
+        <div class="lo-btns">
+            <button class="lo-ok" onclick="confirmLogout()">확인</button>
+            <button class="lo-no" onclick="closeLogoutModal()">취소</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   FIREBASE
+═══════════════════════════════════════════════════════ */
+const firebaseConfig = {
+    apiKey: 'AIzaSyA2GmvQsdcUOPCBYGJIZeAb_5jrPyGVDbw',
+    authDomain: 'websys-5c127.firebaseapp.com',
+    projectId: 'websys-5c127',
+    storageBucket: 'websys-5c127.firebasestorage.app',
+    messagingSenderId: '424465597614',
+    appId: '1:424465597614:web:e7b29828a05a38c97e593f'
+};
+try { firebase.initializeApp(firebaseConfig); } catch(e) {}
+const db = firebase.firestore();
+
+/* ═══════════════════════════════════════════════════════
+   CONSTANTS
+═══════════════════════════════════════════════════════ */
+const DEPT_MAP = {
+    'scholarship@sookmyung.ac.kr': '장학팀',
+    'library@sookmyung.ac.kr':     '중앙도서관',
+    'tesol@sookmyung.ac.kr':       'TESOL 행정실'
+};
+const staffEmail = sessionStorage.getItem('adminStaffEmail') || 'scholarship@sookmyung.ac.kr';
+
+/* ═══════════════════════════════════════════════════════
+   전역 상태
+   - annId       : URL 파라미터 ?id= 에서 읽은 공고 ID
+   - annData     : 해당 공고의 Firestore 문서 데이터
+   - allAccepted : 해당 공고의 합격자 전체 목록 (가나다순 정렬 완료)
+   - filteredList: 이름 검색 필터 적용 후 목록
+   - unsubApp    : applications onSnapshot 해제 함수
+═══════════════════════════════════════════════════════ */
+let annId        = null;
+let annData      = null;
+let allAccepted  = [];
+let filteredList = [];
+let currentPage  = 1;
+let unsubApp     = null;
+
+function getRPP() {
+    const w = window.innerWidth;
+    if (w >= 1280) return 10;
+    if (w >= 768)  return 7;
+    return 5;
+}
+let rpp = getRPP();
+
+/* ═══════════════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════════════ */
+function esc(v) {
+    return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function parseDate(v) {
+    if (!v) return null;
+    if (typeof v.toDate === 'function') return v.toDate();
+    const d = new Date(v); return isNaN(d.getTime()) ? null : d;
+}
+function formatYYMMDD(v) {
+    const d = parseDate(v); if (!d) return '-';
+    const yy = String(d.getFullYear()).slice(-2);
+    const mm = String(d.getMonth()+1).padStart(2,'0');
+    const dd = String(d.getDate()).padStart(2,'0');
+    return `${yy}-${mm}-${dd}`;
+}
+function isAccepted(app) {
+    const s = app.selectionStatus ?? app.applicationStatus ?? app.result_status ?? app.status ?? '';
+    return s === 'accepted' || s === 'pass' || s === 'passed';
+}
+/* 한국어 이름 가나다순 (ㄱ→ㅎ) 정렬 */
+function korSort(arr) {
+    return arr.slice().sort((a, b) => {
+        const na = String(a.studentName ?? a.applicantName ?? '');
+        const nb = String(b.studentName ?? b.applicantName ?? '');
+        return na.localeCompare(nb, 'ko');
+    });
+}
+/* 검색 하이라이트 */
+function highlight(text, kw) {
+    if (!kw) return esc(text);
+    const escaped   = esc(text);
+    const escapedKw = esc(kw);
+    return escaped.replace(
+        new RegExp(`(${escapedKw.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi'),
+        '<mark class="hl">$1</mark>'
+    );
+}
+
+/* ═══════════════════════════════════════════════════════
+   데이터 로드 (공고 정보 + 합격자 목록)
+   진입 경로:
+     - 교직원main.html 합격자 명단 섹션 행 클릭
+     - 합격자명단목록.html '보기' 버튼 클릭
+   두 경우 모두 URL에 ?id=<announcementId> 파라미터가 전달됨.
+═══════════════════════════════════════════════════════ */
+
+/* localStorage에서 공고 단건 조회 (Firebase 실패 시 폴백) */
+function getLocalAnn(id) {
+    try {
+        return JSON.parse(localStorage.getItem('local_announcements') || '[]').find(a => a.id === id) ?? null;
+    } catch(e) { return null; }
+}
+
+/* localStorage에서 해당 공고의 합격 지원서 목록 (firebase_cache 포함, 중복 제거는 호출부에서) */
+function getLocalAcceptedApps(id) {
+    try {
+        return JSON.parse(localStorage.getItem('local_applications') || '[]')
+            .filter(a => a.announcementId === id && isAccepted(a));
+    } catch(e) { return []; }
+}
+
+/*
+ * 데이터 로드 및 실시간 구독 시작
+ *
+ * ① 공고 정보: Firebase .get() 우선, 실패 시 localStorage 폴백
+ * ② 합격자 목록:
+ *    - Firebase 공고(annId에 local_ 접두사 없음): onSnapshot으로 실시간 구독
+ *      → 합격 처리 변경 시 페이지 자동 갱신
+ *    - 로컬 공고(local_ 접두사): localStorage에서만 읽음
+ *    - Firebase + localStorage 합격 지원서 병합 (firebase_cache 중복 제거)
+ * ③ 가나다순 정렬 후 render() 호출
+ */
+async function startListeners() {
+    annId = new URLSearchParams(window.location.search).get('id');
+    if (!annId) { showError('URL에 공고 ID(id=...)가 없습니다.'); return; }
+
+    /* ① 공고 정보 로드 (.get() + localStorage 폴백) */
+    try {
+        const annDoc = await db.collection('announcements').doc(annId).get();
+        annData = annDoc.exists ? { id: annDoc.id, ...annDoc.data() } : getLocalAnn(annId);
+    } catch(e) {
+        annData = getLocalAnn(annId);
+    }
+
+    /* ② 합격자 목록 실시간 구독 */
+    const isLocal = String(annId).startsWith('local_');
+
+    if (!isLocal) {
+        try {
+            unsubApp = db.collection('applications')
+                .where('announcementId', '==', annId)
+                .onSnapshot(snap => {
+                    const fbIds  = new Set(snap.docs.map(d => d.id));
+                    const fbApps = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(isAccepted);
+                    /* firebase_cache 제외한 순수 로컬 앱만 병합 */
+                    const localExtra = getLocalAcceptedApps(annId)
+                        .filter(a => !fbIds.has(a.id) && a._source !== 'firebase_cache');
+                    allAccepted = korSort([...fbApps, ...localExtra]);
+                    render();
+                }, err => {
+                    console.warn('합격자 실시간 수신 실패, 로컬 사용:', err.message);
+                    allAccepted = korSort(getLocalAcceptedApps(annId));
+                    render();
+                });
+        } catch(e) {
+            allAccepted = korSort(getLocalAcceptedApps(annId));
+            render();
+        }
+    } else {
+        /* 로컬 공고 → localStorage 전용 */
+        allAccepted = korSort(getLocalAcceptedApps(annId));
+        render();
+    }
+}
+
+function showError(msg) {
+    document.getElementById('loading-view').innerHTML =
+        `<div style="text-align:center;padding:80px 20px;color:#64748b;"><span style="font-size:42px">⚠️</span><br><br>${msg}</div>`;
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER PAGE
+═══════════════════════════════════════════════════════ */
+function render() {
+    const annTitle   = annData?.title ?? annId ?? '공고';
+    const deadlineYY = formatYYMMDD(annData?.deadline ?? annData?.deadlineAt ?? null);
+
+    // 타이틀 바인딩
+    document.getElementById('page-ann-title').textContent = annTitle;
+    document.title = `[${annTitle}] 합격자 명단 - 숙명여대 근로장학`;
+
+    // 요약 칩
+    document.getElementById('stat-total').textContent    = allAccepted.length + '명';
+    document.getElementById('stat-deadline').textContent = deadlineYY;
+
+    // 검색 초기화
+    document.getElementById('search-input').value = '';
+    applySearch('');
+
+    // 로딩 → 본문 전환
+    document.getElementById('loading-view').style.display = 'none';
+    document.getElementById('main-view').style.display    = 'block';
+}
+
+/* ═══════════════════════════════════════════════════════
+   SEARCH  (가나다순 유지)
+═══════════════════════════════════════════════════════ */
+function onSearch() {
+    const kw = document.getElementById('search-input').value;
+    applySearch(kw);
+}
+
+function applySearch(kw) {
+    const q = kw.trim().toLowerCase();
+
+    if (!q) {
+        filteredList = allAccepted;   // 이미 가나다순 정렬된 원본
+    } else {
+        // 필터 후에도 가나다순 재적용
+        const matched = allAccepted.filter(app => {
+            const name = String(app.studentName ?? app.applicantName ?? '').toLowerCase();
+            return name.includes(q);
+        });
+        filteredList = korSort(matched);
+    }
+
+    currentPage = 1;
+    document.getElementById('stat-filtered').textContent = filteredList.length + '명';
+    document.getElementById('result-info').textContent   =
+        q ? `"${kw}" 검색 결과 ${filteredList.length}건` : '';
+    renderTable();
+}
+
+/* ═══════════════════════════════════════════════════════
+   RENDER TABLE
+═══════════════════════════════════════════════════════ */
+function renderTable() {
+    const body    = document.getElementById('tbl-body');
+    const total   = filteredList.length;
+    const maxPage = Math.max(1, Math.ceil(total / rpp));
+    if (currentPage > maxPage) currentPage = maxPage;
+
+    const start = (currentPage - 1) * rpp;
+    const rows  = filteredList.slice(start, start + rpp);
+    const kw    = document.getElementById('search-input').value.trim();
+    const deadlineYY = formatYYMMDD(annData?.deadline ?? annData?.deadlineAt ?? null);
+
+    if (!rows.length) {
+        const msg = allAccepted.length === 0 ? '합격자가 없습니다.' : '검색 결과가 없습니다.';
+        body.innerHTML = `<div class="state-row"><div class="state-icon">📭</div>${esc(msg)}</div>`;
+    } else {
+        /* 지원서 열람 URL: mode=archive + from 파라미터 (뒤로가기 경로 보존) */
+        const fromUrl = encodeURIComponent(`합격자명단상세.html?id=${encodeURIComponent(annId)}`);
+
+        body.innerHTML = rows.map((app, i) => {
+            const globalIdx = start + i + 1;
+            const name      = app.studentName ?? app.applicantName ?? '-';
+            const sid       = app.studentNumber ?? app.studentId ?? '-';
+            const phone     = app.phone ?? app.phoneNumber ?? app.tel ?? '-';
+            const major     = app.studentMajor ?? '-';
+
+            const archiveUrl = `지원서열람.html?id=${encodeURIComponent(app.id)}&mode=archive&from=${fromUrl}`;
+
+            return `
+            <div class="tbl-row">
+                <div class="col-num" style="color:#94a3b8;font-size:12px;font-weight:700;">${globalIdx}</div>
+                <div class="col-name">
+                    <div>
+                        <div class="name-main">${highlight(name, kw)}</div>
+                        <div class="name-id">${esc(sid)}</div>
+                    </div>
+                </div>
+                <div class="col-phone">
+                    <span class="phone-text">${esc(phone)}</span>
+                </div>
+                <div class="col-major" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+                     title="${esc(major)}">${esc(major)}</div>
+                <div class="col-deadline">
+                    <span class="deadline-text">${esc(deadlineYY)}</span>
+                </div>
+                <div class="col-action">
+                    <button class="view-btn" onclick="viewApp('${esc(archiveUrl)}')">지원서 열람</button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    /* ── 페이지네이션 가드 ── */
+    const showPaging = total > rpp;
+    document.getElementById('pagination-bar').style.display = (showPaging || total > 0) ? 'flex' : 'none';
+    document.getElementById('page-info').textContent =
+        `전체 ${total}명 · ${currentPage} / ${maxPage} 페이지`;
+
+    // 경계 비활성화 — 첫 페이지: 이전 disabled / 마지막 페이지: 다음 disabled
+    document.getElementById('btn-prev').disabled = currentPage === 1;
+    document.getElementById('btn-next').disabled = currentPage === maxPage || total === 0;
+}
+
+/* ── 페이지 변경 ── */
+function changePage(delta) {
+    const max  = Math.max(1, Math.ceil(filteredList.length / rpp));
+    const next = currentPage + delta;
+    if (next < 1 || next > max) return;   // 경계 가드 (버튼 disabled로 보통 도달 불가)
+    currentPage = next;
+    renderTable();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* ─ 지원서 열람 ─ */
+function viewApp(url) {
+    window.location.href = url;
+}
+
+/* ─ 뒤로가기 ─ */
+function goBackToList() {
+    window.location.href = '합격자명단목록.html';
+}
+
+/* ═══════════════════════════════════════════════════════
+   RESPONSIVE RPP
+═══════════════════════════════════════════════════════ */
+window.addEventListener('resize', () => {
+    const newRPP = getRPP();
+    if (newRPP !== rpp) {
+        rpp = newRPP; currentPage = 1;
+        if (filteredList.length) renderTable();
+    }
+});
+
+/* ═══════════════════════════════════════════════════════
+   LOGOUT
+═══════════════════════════════════════════════════════ */
+function openLogoutModal()  { document.getElementById('logout-modal').classList.add('show'); }
+function closeLogoutModal() { document.getElementById('logout-modal').classList.remove('show'); }
+function confirmLogout() {
+    sessionStorage.removeItem('adminStaffEmail');
+    window.location.href = '교직원로그인.html';
+}
+document.getElementById('logout-modal').addEventListener('click', e => {
+    if (e.target.id === 'logout-modal') closeLogoutModal();
+});
+
+/* ═══════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════ */
+document.getElementById('dept-label').textContent = DEPT_MAP[staffEmail] || '관리자';
+startListeners();
+
+/* bfcache 복원 시 재구독 */
+window.addEventListener('pageshow', e => {
+    if (e.persisted) {
+        if (unsubApp) { unsubApp(); unsubApp = null; }
+        startListeners();
+    }
+});
+</script>
+</body>
+</html>

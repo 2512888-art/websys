@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>회원가입 - 숙명여대 국가근로장학생 선발 시스템</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <style>
+        body { background-color: #f8fafc; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center">
+    <div class="w-full max-w-3xl p-6">
+        <div class="bg-white rounded-xl shadow-md border border-gray-100 overflow-hidden">
+            <header class="px-8 py-6 bg-gradient-to-r from-[#003366] to-[#002244] text-white">
+                <p class="text-sm opacity-90">숙명여대 국가근로장학생 선발 시스템</p>
+                <h1 class="mt-1 text-2xl font-extrabold">회원 가입</h1>
+            </header>
+
+            <main class="p-8">
+                <form id="signup-form" class="space-y-6" onsubmit="return false;">
+                    <!-- 이메일 -->
+                    <div class="flex flex-col gap-2">
+                        <div class="flex items-center gap-4">
+                            <label class="w-24 text-sm font-medium text-gray-700">이메일</label>
+                            <div class="flex-1">
+                                <input id="email-local" type="text" placeholder="example@sookmyung.ac.kr" class="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#cfe3f8]" />
+                            </div>
+                            <button id="verify-btn" type="button" class="px-4 py-2 bg-[#003366] text-white rounded-md shadow-sm hover:bg-[#002244]">인증하기</button>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <span id="verify-badge" class="hidden rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">인증 완료 ✔️</span>
+                            <p id="email-error" class="min-h-[1.25rem] text-sm font-medium text-red-600"></p>
+                        </div>
+                    </div>
+
+                    <!-- 비밀번호 -->
+                    <div class="flex items-center gap-4">
+                        <label class="w-24 text-sm font-medium text-gray-700">비밀번호</label>
+                        <input id="password" type="password" placeholder="비밀번호" disabled class="flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#cfe3f8]" />
+                    </div>
+
+                    <!-- 이름 & 학번 -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="flex items-center gap-4">
+                            <label class="w-24 text-sm font-medium text-gray-700">이름</label>
+                            <input id="name" type="text" placeholder="이름" disabled class="flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#cfe3f8]" />
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <label class="w-24 text-sm font-medium text-gray-700">학번</label>
+                            <input id="studentId" type="text" placeholder="학번" disabled class="flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#cfe3f8]" />
+                        </div>
+                    </div>
+
+                    <!-- 학과 & 연락처 -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="flex items-center gap-4">
+                            <label class="w-24 text-sm font-medium text-gray-700">학과</label>
+                            <input id="department" type="text" placeholder="학과" disabled class="flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#cfe3f8]" />
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <label class="w-24 text-sm font-medium text-gray-700">연락처</label>
+                            <input id="phone" type="tel" placeholder="010-0000-0000" disabled class="flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#cfe3f8]" />
+                        </div>
+                    </div>
+
+                    <!-- 학년 & 주소 -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="flex items-center gap-4">
+                            <label class="w-24 text-sm font-medium text-gray-700">학년</label>
+                            <input id="grade" type="text" placeholder="학년" disabled class="flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#cfe3f8]" />
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <label class="w-24 text-sm font-medium text-gray-700">주소</label>
+                            <input id="address" type="text" placeholder="주소" disabled class="flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-[#cfe3f8]" />
+                        </div>
+                    </div>
+
+                    <!-- 가입하기 버튼 -->
+                    <div class="flex justify-end">
+                        <button id="signup-btn" type="button" disabled class="px-6 py-2 bg-[#003366] text-white rounded-md hover:bg-[#002244] shadow">가입하기</button>
+                    </div>
+                </form>
+            </main>
+        </div>
+    </div>
+
+    <!-- 모달 오버레이 -->
+    <div id="modal-overlay" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center">
+        <!-- Case 1: 인증 메일 발송 -->
+        <div id="case1-modal" class="modal-case hidden bg-white rounded-xl shadow-2xl border border-dashed border-slate-300 w-96 p-6 text-center">
+            <h2 class="text-xl font-bold text-slate-900 mb-2">인증 메일이 발송 되었습니다</h2>
+            <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-3 text-sm text-slate-700">
+                <p id="case1-email" class="font-semibold mb-1">user@sookmyung.ac.kr</p>
+                <p><strong>인증번호</strong>가 포함된 메일을 발송했습니다.</p>
+                <p class="mt-1">메일 본문의 인증번호를 확인해주세요.</p>
+            </div>
+            <div class="mb-3 rounded-xl bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">
+                <span>남은 시간:</span>
+                <span id="case1-timer" class="ml-2 text-indigo-700">15:00</span>
+            </div>
+            <div class="mb-3 text-sm text-red-600" id="case1-error" role="status"></div>
+            <div class="flex items-center gap-2 mb-3">
+                <input id="code-input" type="text" inputmode="numeric" maxlength="6" placeholder="123456" class="flex-[3] px-3 py-2 border rounded-md text-center text-lg font-mono tracking-widest" />
+                <button id="code-verify-btn" class="flex-[1] min-w-[100px] px-4 py-2 bg-[#003366] text-white rounded-md hover:bg-[#002244] text-sm">인증 확인</button>
+            </div>
+            <div class="flex gap-3">
+                <button id="case1-resend" class="flex-1 px-4 py-2 bg-slate-600 text-white rounded-md hover:bg-slate-700">메일 재발송</button>
+                <button id="case1-close" class="flex-1 px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400">창 닫기</button>
+            </div>
+        </div>
+
+        <!-- Case 2: 존재하지 않는 이메일 -->
+        <div id="case2-modal" class="modal-case hidden bg-white rounded-xl shadow-2xl border border-dashed border-red-300 w-96 p-8 text-center">
+            <h2 class="text-xl font-bold text-red-900 mb-4">실존하지 않는 이메일 계정</h2>
+            <div class="bg-red-50 border border-red-200 rounded-lg p-4 mb-6 text-sm text-red-700">
+                <p id="case2-email" class="font-semibold mb-2">invalid@sookmyung.ac.kr</p>
+                <p>입력하신 이메일 계정은 숙명여자대학교<br>웹메일 서버에 존재하지 않는<br>이메일 주소입니다.</p>
+                <p class="mt-2">올바른 숙명여자대학교 이메일 주소를<br>재입력하기 바랍니다.</p>
+            </div>
+            <button id="case2-reenter" class="mt-4 px-4 py-2 bg-[#003366] text-white rounded-md hover:bg-[#002244]">이메일 재입력</button>
+        </div>
+
+        <!-- Case 3: 세션 만료 -->
+        <div id="case3-modal" class="modal-case hidden bg-white rounded-xl shadow-2xl border border-dashed border-slate-300 w-96 p-8 text-center">
+            <h2 class="text-xl font-bold text-slate-900 mb-4">인증 세션 시간 만료</h2>
+            <div class="text-sm text-slate-700 mb-6">
+                <p class="whitespace-nowrap">인증 메일 유효시간(15분) 초과 / 올바르지 않은 접근.</p>
+                <p class="mt-2">새로운 인증 링크를 다시 요청해주세요.</p>
+            </div>
+            <div class="flex gap-2">
+                <button id="case3-resend" class="flex-[3] px-3 py-2 bg-[#003366] text-white rounded-md hover:bg-[#002244] text-xs font-semibold">인증 메일 새로 받기</button>
+                <button id="case3-cancel" class="flex-[1] px-3 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400 text-xs font-semibold">취소</button>
+            </div>
+        </div>
+
+        <!-- Case 4: 인증 성공 -->
+        <div id="case4-modal" class="modal-case hidden bg-white rounded-xl shadow-2xl border border-dashed border-slate-300 w-96 p-8 text-center">
+            <h2 class="text-xl font-bold text-slate-900 mb-4">이메일 인증 성공!</h2>
+            <div class="text-sm text-slate-700 mb-6">
+                <p>인증 계정 : <span id="case4-email" class="font-semibold"></span></p>
+                <p class="mt-2">아래 <strong>가입 계속하기</strong> 버튼을 누르시면</p>
+                <p class="mt-1">나머지 입력창이 활성화됩니다.</p>
+            </div>
+            <button id="case4-continue" class="w-full px-4 py-2 bg-[#003366] text-white rounded-md hover:bg-[#002244]">가입 계속하기</button>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA2GmvQsdcUOPCBYGJIZeAb_5jrPyGVDbw",
+            authDomain: "websys-5c127.firebaseapp.com",
+            projectId: "websys-5c127",
+            storageBucket: "websys-5c127.firebasestorage.app",
+            messagingSenderId: "424465597614",
+            appId: "1:424465597614:web:e7b29828a05a38c97e593f",
+            measurementId: "G-B90RYWVZQ7"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        if (window.emailjs) {
+            emailjs.init({ publicKey: 'VDfRhLlGxzXKZNjtl' });
+        }
+
+        const state = {
+            isVerified: false,
+            currentEmail: '',
+            generatedCode: null,
+            codeExpiresAt: 0,
+            countdownId: null
+        };
+
+        const emailInput     = document.getElementById('email-local');
+        const verifyBtn      = document.getElementById('verify-btn');
+        const verifyBadge    = document.getElementById('verify-badge');
+        const emailError     = document.getElementById('email-error');
+        const signupBtn      = document.getElementById('signup-btn');
+        const codeInput      = document.getElementById('code-input');
+        const codeVerifyBtn  = document.getElementById('code-verify-btn');
+        const case1Resend    = document.getElementById('case1-resend');
+        const case1Close     = document.getElementById('case1-close');
+        const case1Email     = document.getElementById('case1-email');
+        const case1Timer     = document.getElementById('case1-timer');
+        const case1Error     = document.getElementById('case1-error');
+        const modalOverlay   = document.getElementById('modal-overlay');
+        const case2Reenter   = document.getElementById('case2-reenter');
+        const case3Resend    = document.getElementById('case3-resend');
+        const case3Cancel    = document.getElementById('case3-cancel');
+        const case4Continue  = document.getElementById('case4-continue');
+
+        const requiredIds = ['password', 'name', 'studentId', 'department', 'grade', 'phone', 'address'];
+        const requiredFields = requiredIds.map(id => document.getElementById(id));
+
+        const CODE_TTL_MS = 15 * 60 * 1000;
+
+        function buildEmail(id) {
+            const trimmed = id.trim();
+            if (trimmed.includes('@')) return trimmed;
+            return `${trimmed}@sookmyung.ac.kr`;
+        }
+
+        function formatTime(seconds) {
+            const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+            const s = String(seconds % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function setRequiredFieldsDisabled(disabled) {
+            requiredFields.forEach((field) => {
+                field.disabled = disabled;
+                field.classList.toggle('bg-slate-100', disabled);
+            });
+        }
+
+        function clearEmailVerificationState() {
+            state.isVerified = false;
+            state.generatedCode = null;
+            state.codeExpiresAt = 0;
+            verifyBadge.classList.add('hidden');
+            verifyBtn.disabled = false;
+            emailInput.disabled = false;
+            setRequiredFieldsDisabled(true);
+            updateSignupState();
+        }
+
+        function showModalCase(caseId) {
+            modalOverlay.classList.remove('hidden');
+            document.querySelectorAll('.modal-case').forEach(el => el.classList.add('hidden'));
+            const el = document.getElementById(`${caseId}-modal`);
+            if (el) el.classList.remove('hidden');
+            if (caseId === 'case1') {
+                case1Email.textContent = state.currentEmail || '';
+                case1Error.textContent = '';
+                codeInput.value = '';
+                codeInput.focus();
+            }
+        }
+
+        function closeModal() {
+            modalOverlay.classList.add('hidden');
+            document.querySelectorAll('.modal-case').forEach(el => el.classList.add('hidden'));
+        }
+
+        function startCountdown() {
+            stopCountdown();
+            function tick() {
+                const remainingMs = Math.max(0, state.codeExpiresAt - Date.now());
+                const remainingSec = Math.ceil(remainingMs / 1000);
+                case1Timer.textContent = formatTime(remainingSec);
+                if (remainingSec <= 0) {
+                    stopCountdown();
+                    showModalCase('case3');
+                }
+            }
+            tick();
+            state.countdownId = setInterval(tick, 1000);
+        }
+
+        function stopCountdown() {
+            if (state.countdownId) {
+                clearInterval(state.countdownId);
+                state.countdownId = null;
+            }
+        }
+
+        function generate6DigitCode() {
+            return String(Math.floor(100000 + Math.random() * 900000));
+        }
+
+        async function sendEmailWithCode(email, code) {
+            if (!window.emailjs) {
+                throw new Error('EmailJS SDK가 로드되지 않았습니다.');
+            }
+            const serviceId  = 'service_c2uugt8';
+            const templateId = 'template_uc1szcc';
+            const templateParams = {
+                email,
+                to_email: email,
+                user_email: email,
+                code,
+                verification_code: code,
+                site_name: '숙명여대 근로장학생 시스템',
+                message: `인증번호 ${code}를 입력해주세요.`
+            };
+            return emailjs.send(serviceId, templateId, templateParams);
+        }
+
+        async function startVerificationProcess() {
+            const userId = emailInput.value.trim();
+            emailError.textContent = '';
+
+            if (!userId) {
+                emailError.textContent = '이메일 아이디를 입력해주세요.';
+                return;
+            }
+
+            state.currentEmail = buildEmail(userId);
+            const lower = state.currentEmail.toLowerCase();
+            if (!lower.endsWith('@sookmyung.ac.kr') || lower.includes('invalid')) {
+                showModalCase('case2');
+                document.getElementById('case2-email').textContent = state.currentEmail;
+                return;
+            }
+
+            verifyBtn.disabled = true;
+            verifyBtn.textContent = '확인 중...';
+
+            try {
+                // 테스트 계정: 메일 발송 없이 코드 123456으로 바로 처리
+                if (state.currentEmail.toLowerCase() === 'test@sookmyung.ac.kr') {
+                    state.generatedCode = '123456';
+                    state.codeExpiresAt = Date.now() + CODE_TTL_MS;
+                    showModalCase('case1');
+                    startCountdown();
+                    return;
+                }
+
+                // Firestore 중복 가입 확인
+                const userSnapshot = await db.collection('users').where('email', '==', state.currentEmail).get();
+                if (!userSnapshot.empty) {
+                    alert('이미 가입된 이메일입니다. 학생 로그인 페이지로 이동합니다.');
+                    window.location.href = './학생 로그인.html';
+                    return;
+                }
+
+                // 인증 코드 생성 및 발송
+                state.generatedCode = generate6DigitCode();
+                state.codeExpiresAt = Date.now() + CODE_TTL_MS;
+
+                verifyBtn.textContent = '전송 중...';
+                await sendEmailWithCode(state.currentEmail, state.generatedCode);
+                showModalCase('case1');
+                startCountdown();
+            } catch (error) {
+                console.error('인증 처리 실패:', error);
+                const msg = error && error.text ? error.text : (error && error.message ? error.message : '알 수 없는 오류');
+                emailError.textContent = '오류가 발생했습니다: ' + msg;
+            } finally {
+                verifyBtn.disabled = false;
+                verifyBtn.textContent = '인증하기';
+            }
+        }
+
+        function resendVerificationCode() {
+            if (!state.currentEmail) return;
+            state.generatedCode = generate6DigitCode();
+            state.codeExpiresAt = Date.now() + CODE_TTL_MS;
+            case1Error.textContent = '';
+            codeInput.value = '';
+            codeInput.focus();
+            startCountdown();
+            sendEmailWithCode(state.currentEmail, state.generatedCode)
+                .catch(err => { case1Error.textContent = '재발송에 실패했습니다.'; });
+        }
+
+        function verifyCode() {
+            case1Error.textContent = '';
+            const inputCode = (codeInput.value || '').trim();
+            if (!/^[0-9]{6}$/.test(inputCode)) {
+                case1Error.textContent = '6자리 숫자 코드를 입력하세요.';
+                return;
+            }
+            if (!state.generatedCode) {
+                case1Error.textContent = '인증 코드가 생성되지 않았습니다. 재발송 해주세요.';
+                return;
+            }
+            if (Date.now() > state.codeExpiresAt) {
+                showModalCase('case3');
+                return;
+            }
+            if (inputCode !== state.generatedCode) {
+                case1Error.textContent = '인증번호가 일치하지 않습니다.';
+                return;
+            }
+            state.isVerified = true;
+            showModalCase('case4');
+            document.getElementById('case4-email').textContent = state.currentEmail;
+            stopCountdown();
+        }
+
+        function updateSignupState() {
+            const allFilled = requiredFields.every((field) => field.value.trim() !== '');
+            const canSubmit = state.isVerified && allFilled;
+            signupBtn.disabled = !canSubmit;
+            signupBtn.classList.toggle('opacity-60', !canSubmit);
+        }
+
+        async function handleSignup() {
+            if (!state.isVerified) {
+                showToast('이메일 인증이 필요합니다.', 'error');
+                return;
+            }
+            const studentId = document.getElementById('studentId').value.trim();
+            if (!studentId) {
+                showToast('학번을 입력해주세요.', 'error');
+                return;
+            }
+
+            const now = new Date().toISOString();
+            const basePayload = {
+                email:      state.currentEmail,
+                password:   document.getElementById('password').value.trim(),
+                name:       document.getElementById('name').value.trim(),
+                studentId,
+                department: document.getElementById('department').value.trim(),
+                grade:      document.getElementById('grade').value.trim(),
+                phone:      document.getElementById('phone').value.trim(),
+                address:    document.getElementById('address').value.trim(),
+                createdAt:  now,
+                updatedAt:  now
+            };
+
+            signupBtn.disabled = true;
+            signupBtn.textContent = '가입 중...';
+
+            // 1. Firebase 시도 (30초 타임아웃)
+            let savedToFirebase = false;
+            try {
+                const writeTimeout = new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error('TIMEOUT')), 30000)
+                );
+                await Promise.race([
+                    db.collection('users').doc(studentId).set({
+                        ...basePayload,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }),
+                    writeTimeout
+                ]);
+                savedToFirebase = true;
+            } catch (e) {
+                console.warn('Firebase 저장 실패, 로컬 저장소로 전환:', e.message);
+            }
+
+            // 2. localStorage 저장 (로그인·기본인적사항 페이지에서 공통 활용)
+            try {
+                const users = JSON.parse(localStorage.getItem('local_users') || '[]');
+                const idx = users.findIndex(u => u.studentId === studentId || u.email === state.currentEmail);
+                const record = { ...basePayload, _source: 'local' };
+                if (idx !== -1) users[idx] = record;
+                else users.push(record);
+                localStorage.setItem('local_users', JSON.stringify(users));
+            } catch (localErr) {
+                if (!savedToFirebase) {
+                    signupBtn.disabled = false;
+                    signupBtn.textContent = '가입하기';
+                    showToast('가입 저장에 실패했습니다.', 'error');
+                    return;
+                }
+            }
+
+            showToast('가입이 완료되었습니다! 잠시 후 로그인 페이지로 이동합니다.', 'success');
+            setTimeout(() => { window.location.href = './학생 로그인.html'; }, 1500);
+        }
+
+        function showToast(message, type = 'info') {
+            const existing = document.querySelector('.signup-toast');
+            if (existing) existing.remove();
+            const toast = document.createElement('div');
+            toast.className = 'signup-toast';
+            const colors = { success: '#10b981', error: '#ef4444', info: '#0f172a' };
+            toast.style.cssText = `
+                position:fixed; bottom:24px; right:24px; z-index:9999;
+                background:${colors[type] || colors.info}; color:#fff;
+                padding:14px 22px; border-radius:12px; font-size:14px;
+                font-weight:600; box-shadow:0 4px 20px rgba(0,0,0,.2);
+                animation:toastIn .3s ease; max-width:360px; line-height:1.5;
+            `;
+            toast.textContent = message;
+            if (!document.getElementById('toast-keyframes')) {
+                const s = document.createElement('style');
+                s.id = 'toast-keyframes';
+                s.textContent = '@keyframes toastIn{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}';
+                document.head.appendChild(s);
+            }
+            document.body.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity .3s'; setTimeout(() => toast.remove(), 300); }, 3500);
+        }
+
+        // 이벤트 바인딩
+        verifyBtn.addEventListener('click', startVerificationProcess);
+        codeVerifyBtn.addEventListener('click', verifyCode);
+        signupBtn.addEventListener('click', handleSignup);
+        case1Resend.addEventListener('click', resendVerificationCode);
+        case1Close.addEventListener('click', () => { closeModal(); stopCountdown(); });
+        case2Reenter && case2Reenter.addEventListener('click', () => {
+            closeModal();
+            emailInput.disabled = false;
+            verifyBtn.disabled = false;
+            emailInput.focus();
+            emailError.textContent = '';
+        });
+        case3Resend && case3Resend.addEventListener('click', () => { closeModal(); startVerificationProcess(); });
+        case3Cancel  && case3Cancel.addEventListener('click',  () => closeModal());
+        case4Continue && case4Continue.addEventListener('click', () => {
+            state.isVerified = true;
+            verifyBadge.classList.remove('hidden');
+            closeModal();
+            emailInput.disabled = true;
+            verifyBtn.disabled = true;
+            setRequiredFieldsDisabled(false);
+            document.getElementById('password').focus();
+            updateSignupState();
+        });
+        emailInput.addEventListener('input', () => {
+            if (state.isVerified && buildEmail(emailInput.value.trim()) !== state.currentEmail) {
+                clearEmailVerificationState();
+            }
+            emailError.textContent = '';
+        });
+        requiredFields.forEach((field) => {
+            field.disabled = true;
+            field.addEventListener('input', updateSignupState);
+        });
+        codeInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); verifyCode(); }
+        });
+    </script>
+</body>
+</html>

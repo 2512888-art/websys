@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>공고 상세 - 숙명여대 근로장학 선발 시스템</title>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Noto Sans KR', 'Arial', sans-serif; background-color: #edf2f7; color: #334155; line-height: 1.6; }
+
+        /* ===== HEADER ===== */
+        .admin-header { background: linear-gradient(135deg, #002244 0%, #003366 100%); color: white; padding: 18px 28px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(0,51,102,0.16); }
+        .header-title { font-size: 18px; font-weight: 700; letter-spacing: 0.5px; cursor: pointer; user-select: none; transition: opacity 0.2s; }
+        .header-title:hover { opacity: 0.82; }
+        .header-right { display: flex; align-items: center; gap: 24px; }
+        .department-info { font-size: 14px; color: #dbeafe; }
+        .logout-btn { background-color: rgba(255,255,255,0.15); color: white; border: 1px solid rgba(255,255,255,0.25); padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.2s; }
+        .logout-btn:hover { background-color: rgba(255,255,255,0.25); }
+
+        /* ===== LAYOUT ===== */
+        .admin-container { max-width: 900px; margin: 0 auto; padding: 32px 24px; }
+        .page-header { margin-bottom: 32px; }
+        .page-title { font-size: 28px; font-weight: 900; color: #0f172a; margin-bottom: 8px; }
+        .page-subtitle { font-size: 14px; color: #64748b; }
+
+        /* ===== MODE BADGE ===== */
+        .mode-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700; margin-left: 12px; vertical-align: middle; }
+        .mode-badge.read  { background: #eff6ff; color: #003366; }
+        .mode-badge.edit  { background: #fef3c7; color: #92400e; }
+
+        /* ===== FORM CARD ===== */
+        .form-card { background-color: #fff; border: 1px solid #cfe3f8; border-radius: 20px; padding: 28px; box-shadow: 0 2px 8px rgba(0,51,102,0.06); }
+        .form-section-title { font-size: 16px; font-weight: 700; color: #003366; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 2px solid #e2e8f0; }
+        .form-group { margin-bottom: 24px; }
+        .form-label { display: block; font-size: 14px; font-weight: 600; color: #0f172a; margin-bottom: 8px; }
+
+        .form-input, .form-textarea {
+            width: 100%; padding: 12px 16px; border: 1px solid #cbd5e1; border-radius: 12px;
+            font-size: 14px; font-family: inherit; transition: all 0.2s; background: #fff; color: #0f172a;
+        }
+        .form-input:focus, .form-textarea:focus { outline: none; border-color: #003366; box-shadow: 0 0 0 3px rgba(0,51,102,0.1); }
+        .form-input:disabled, .form-textarea:disabled { background: #f8fafc; color: #334155; cursor: default; }
+        .form-textarea { resize: vertical; min-height: 150px; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .input-unit { position: relative; }
+        .unit-label { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 13px; color: #64748b; pointer-events: none; }
+        .form-input[type="number"] { padding-right: 40px; }
+
+        /* ===== 지원자 수 표시 ===== */
+        .applicant-count-box { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; }
+        .applicant-count-num { font-size: 22px; font-weight: 900; color: #003366; }
+        .applicant-count-label { font-size: 13px; color: #475569; }
+
+        /* ===== CHECKBOX ===== */
+        .checkbox-group { margin-top: 28px; padding-top: 20px; border-top: 1px solid #e2e8f0; }
+        .checkbox-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+        .checkbox-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: #003366; }
+        .checkbox-row input[type="checkbox"]:disabled { cursor: default; }
+        .checkbox-label { font-size: 14px; font-weight: 600; color: #0f172a; }
+
+        /* 우대 시간 확인하기 버튼 */
+        .view-time-btn { padding: 7px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid #a78bfa; background: #ede9fe; color: #5b21b6; transition: all 0.2s; }
+        .view-time-btn:hover { background: #ddd6fe; }
+
+        /* ===== BUTTON GROUP ===== */
+        .button-group { display: flex; gap: 12px; margin-top: 32px; justify-content: flex-end; }
+        .btn { padding: 12px 24px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; }
+        .btn-primary { background-color: #003366; color: white; }
+        .btn-primary:hover { background-color: #001f3d; }
+        .btn-secondary { background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+        .btn-secondary:hover { background-color: #e2e8f0; }
+        .btn-save { background-color: #059669; color: white; }
+        .btn-save:hover { background-color: #047857; }
+
+        /* ===== TIMETABLE MODAL ===== */
+        .modal-overlay { display: none; position: fixed; inset: 0; background-color: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background-color: white; border-radius: 20px; padding: 22px; max-width: 760px; width: min(95%,760px); max-height: 95vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.2); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid #e2e8f0; }
+        .modal-title { font-size: 20px; font-weight: 800; color: #0f172a; }
+        .modal-close { background: none; border: none; font-size: 24px; cursor: pointer; color: #64748b; transition: color 0.2s; }
+        .modal-close:hover { color: #0f172a; }
+
+        .timetable { display: grid; grid-template-columns: 60px repeat(7, 1fr); gap: 0; margin-bottom: 24px; border: 1px solid #cbd5e1; border-radius: 12px; overflow: hidden; }
+        .timetable-header, .timetable-row { display: contents; }
+        .timetable-cell { border: 1px solid #e2e8f0; padding: 8px 6px; text-align: center; font-size: 12px; background: #f8fafc; font-weight: 600; color: #0f172a; }
+        .timetable-cell.time { background: #eff6ff; font-weight: 700; color: #003366; }
+        .timetable-cell.day  { background: #eff6ff; font-weight: 700; color: #003366; }
+        .timetable-cell.time-slot { background: #fff; padding: 0; cursor: pointer; user-select: none; position: relative; min-height: 38px; display: flex; align-items: center; justify-content: center; transition: background 0.15s; }
+        .timetable-cell.time-slot:hover { background: #f0f9ff; }
+        .timetable-cell.time-slot.selected { background: #a78bfa; }
+        .timetable-cell.time-slot.selected::after { content: '✔'; color: white; font-size: 16px; font-weight: 700; }
+        .timetable.readonly .timetable-cell.time-slot { cursor: default; pointer-events: none; }
+        .timetable.readonly .timetable-cell.time { cursor: default; pointer-events: none; }
+        .timetable.readonly .timetable-cell.day  { cursor: default; pointer-events: none; }
+
+        .modal-buttons { display: flex; gap: 12px; justify-content: flex-end; margin-top: 28px; padding-top: 20px; border-top: 1px solid #e2e8f0; }
+        .modal-btn { padding: 12px 24px; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: all 0.2s; }
+        .modal-btn-confirm { background-color: #003366; color: white; }
+        .modal-btn-confirm:hover { background-color: #001f3d; }
+        .modal-btn-cancel { background-color: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+        .modal-btn-cancel:hover { background-color: #e2e8f0; }
+
+        /* ===== 저장 확인 팝업 ===== */
+        .save-confirm-content {
+            background: white; border-radius: 20px; width: min(95%, 400px);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.25); overflow: hidden;
+        }
+        .save-confirm-icon-area {
+            background: linear-gradient(135deg, #003366, #0055a5);
+            padding: 28px 24px 20px;
+            text-align: center;
+        }
+        .save-confirm-icon { font-size: 42px; display: block; margin-bottom: 8px; }
+        .save-confirm-icon-title { color: white; font-size: 15px; font-weight: 700; opacity: 0.9; }
+        .save-confirm-body { padding: 24px; }
+        .save-confirm-title { font-size: 17px; font-weight: 800; color: #0f172a; margin-bottom: 8px; text-align: center; }
+        .save-confirm-desc { font-size: 13px; color: #64748b; text-align: center; margin-bottom: 24px; line-height: 1.7; }
+        .save-confirm-btns { display: flex; gap: 10px; }
+        .save-confirm-ok   { flex: 1; padding: 12px; border-radius: 12px; background: #003366; color: white; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+        .save-confirm-ok:hover   { background: #001f3d; }
+        .save-confirm-keep { flex: 1; padding: 12px; border-radius: 12px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 14px; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+        .save-confirm-keep:hover { background: #e2e8f0; }
+
+        /* ===== TOAST ===== */
+        .toast { position: fixed; bottom: 24px; right: 24px; background: #0f172a; color: white; padding: 16px 24px; border-radius: 12px; font-size: 14px; z-index: 3000; animation: slideIn 0.3s ease; }
+        .toast.error   { background: #ef4444; }
+        .toast.success { background: #10b981; }
+        @keyframes slideIn { from { transform: translateX(400px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        @keyframes slideOut { to { transform: translateX(400px); opacity: 0; } }
+
+        /* ===== LOADING ===== */
+        .loading-overlay { display: none; position: fixed; inset: 0; background: rgba(255,255,255,0.7); z-index: 4000; align-items: center; justify-content: center; }
+        .loading-overlay.active { display: flex; }
+        .loading-spinner { width: 48px; height: 48px; border: 5px solid #e2e8f0; border-top-color: #003366; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 768px) {
+            .admin-container { padding: 20px 16px; }
+            .form-card { padding: 20px; }
+            .page-title { font-size: 22px; }
+            .form-row { grid-template-columns: 1fr; }
+            .button-group { flex-direction: column; }
+            .btn { width: 100%; }
+            .timetable { grid-template-columns: 50px repeat(7, 1fr); }
+        }
+    </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="admin-header">
+    <div class="header-title" onclick="window.location.href='교직원main.html'">숙명여대 근로장학 선발 시스템 (교직원)</div>
+    <div class="header-right">
+        <div class="department-info">부서: <span id="dept-name">장학팀</span></div>
+        <button class="logout-btn" onclick="handleLogout()">로그아웃</button>
+    </div>
+</header>
+
+<!-- MAIN -->
+<div class="admin-container">
+    <div class="page-header">
+        <h1 class="page-title">
+            공고 상세
+            <span id="mode-badge" class="mode-badge read">읽기 모드</span>
+        </h1>
+        <p class="page-subtitle" id="page-subtitle">공고 내용을 확인합니다.</p>
+    </div>
+
+    <div class="form-card">
+        <div class="form-section-title">공고 기본 정보</div>
+
+        <!-- 공고 제목 -->
+        <div class="form-group">
+            <label class="form-label">공고제목</label>
+            <input type="text" id="title" class="form-input" disabled />
+        </div>
+
+        <!-- 지원자 수 -->
+        <div class="form-group">
+            <label class="form-label">지원자 수</label>
+            <div class="applicant-count-box">
+                <span class="applicant-count-num" id="applicant-count">-</span>
+                <span class="applicant-count-label">명 지원</span>
+            </div>
+        </div>
+
+        <!-- 모집인원 & 마감일자 -->
+        <div class="form-row">
+            <div class="form-group">
+                <label class="form-label">모집인원</label>
+                <div class="input-unit">
+                    <input type="number" id="recruitCount" class="form-input" min="1" disabled />
+                    <span class="unit-label">명</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">마감일자</label>
+                <input type="date" id="deadline" class="form-input" disabled />
+            </div>
+        </div>
+
+        <!-- 근무지 & 근무기간 -->
+        <div class="form-row">
+            <div class="form-group">
+                <label class="form-label">근무지</label>
+                <input type="text" id="workLocation" class="form-input" disabled />
+            </div>
+            <div class="form-group">
+                <label class="form-label">근무기간</label>
+                <input type="text" id="workPeriod" class="form-input" disabled />
+            </div>
+        </div>
+
+        <!-- 상세 모집 내용 -->
+        <div class="form-group">
+            <label class="form-label">상세 모집 내용</label>
+            <textarea id="description" class="form-textarea" disabled></textarea>
+        </div>
+
+        <!-- 체크박스 옵션 -->
+        <div class="checkbox-group">
+            <div class="checkbox-row">
+                <input type="checkbox" id="isFirstCome" disabled />
+                <span class="checkbox-label">선착순 (지정 마감일 이전, 모집인원 도달 시 자동 마감)</span>
+            </div>
+            <div class="checkbox-row" style="flex-wrap:wrap; gap:12px;">
+                <input type="checkbox" id="hasPreferredTime" disabled />
+                <span class="checkbox-label">특정 시간 우대 (시간표 매칭 시 가산점 부여)</span>
+                <button id="view-time-btn" type="button" class="view-time-btn" style="display:none;" onclick="openReadonlyTimetableModal()">
+                    🕐 우대 시간 확인하기
+                </button>
+            </div>
+        </div>
+
+        <!-- 하단 버튼 -->
+        <div class="button-group">
+            <button type="button" class="btn btn-secondary" onclick="goToList()">← 공고 목록</button>
+            <button type="button" class="btn btn-primary" id="action-btn" onclick="handleActionBtn()">수정하기</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 시간표 모달 ===== -->
+<div class="modal-overlay" id="timetable-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title" id="timetable-modal-title">특정 시간 우대 설정</h3>
+            <button class="modal-close" onclick="closeTimetableModal()">✕</button>
+        </div>
+        <p id="timetable-modal-desc" style="font-size:14px; color:#64748b; margin-bottom:20px;">
+            우대하고 싶은 시간대를 클릭하여 선택하세요.
+        </p>
+        <div class="timetable" id="timetable"></div>
+        <div class="modal-buttons" id="timetable-modal-buttons">
+            <button class="modal-btn modal-btn-confirm" onclick="confirmTimeTable()">확인 / 저장</button>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 저장 확인 팝업 ===== -->
+<div class="modal-overlay" id="save-confirm-modal">
+    <div class="save-confirm-content">
+        <div class="save-confirm-icon-area">
+            <span class="save-confirm-icon">📝</span>
+            <div class="save-confirm-icon-title">공고 수정 저장</div>
+        </div>
+        <div class="save-confirm-body">
+            <div class="save-confirm-title">수정한 내용을 저장하시겠습니까?</div>
+            <div class="save-confirm-desc">
+                수정된 공고 내용이 즉시 반영됩니다.<br>
+                지원자들에게 변경 알림이 발송됩니다.
+            </div>
+            <div class="save-confirm-btns">
+                <button class="save-confirm-ok"   onclick="confirmSave()">확인</button>
+                <button class="save-confirm-keep" onclick="closeSaveConfirmModal()">계속 작성</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ===== 로딩 ===== -->
+<div class="loading-overlay" id="loading-overlay">
+    <div class="loading-spinner"></div>
+</div>
+
+<script>
+    // ===== FIREBASE =====
+    const firebaseConfig = {
+        apiKey: "AIzaSyA2GmvQsdcUOPCBYGJIZeAb_5jrPyGVDbw",
+        authDomain: "websys-5c127.firebaseapp.com",
+        projectId: "websys-5c127",
+        storageBucket: "websys-5c127.firebasestorage.app",
+        messagingSenderId: "424465597614",
+        appId: "1:424465597614:web:e7b29828a05a38c97e593f"
+    };
+    try { firebase.initializeApp(firebaseConfig); } catch(e) {}
+    const db = firebase.firestore();
+
+    // ===== 전역 상태 =====
+    const staffEmail = sessionStorage.getItem('adminStaffEmail') || 'scholarship@sookmyung.ac.kr';
+    const departmentMap = {
+        'scholarship@sookmyung.ac.kr': '장학팀',
+        'library@sookmyung.ac.kr': '중앙도서관',
+        'tesol@sookmyung.ac.kr': 'TESOL 행정실'
+    };
+
+    const DAYS  = ['월','화','수','목','금','토','일'];
+    const HOURS = Array.from({ length: 11 }, (_, i) => i + 9);
+
+    let announcementId       = null;
+    let announcementData     = null;
+    let isLocalItem          = false;
+    let unsubApplicantCount  = null;
+    let isEditMode       = false;
+    let selectedTimeSlots = new Set();
+    let timetableReadonly = false;
+
+    document.getElementById('dept-name').textContent = departmentMap[staffEmail] || '관리자';
+
+    // ===== URL 파라미터 =====
+    function getUrlParam(key) {
+        return new URLSearchParams(window.location.search).get(key);
+    }
+
+    // ===== 로딩 =====
+    function showLoading() { document.getElementById('loading-overlay').classList.add('active'); }
+    function hideLoading() { document.getElementById('loading-overlay').classList.remove('active'); }
+
+    // ===== 데이터 로드 =====
+    async function loadAnnouncement() {
+        announcementId = getUrlParam('id');
+        if (!announcementId) {
+            showToast('공고 ID가 없습니다.', 'error');
+            return;
+        }
+
+        showLoading();
+        try {
+            // Firebase 먼저 시도
+            if (!announcementId.startsWith('local_')) {
+                const doc = await db.collection('announcements').doc(announcementId).get();
+                if (doc.exists) {
+                    announcementData = doc.data();
+                    isLocalItem = false;
+                    await renderPage();
+                    return;
+                }
+            }
+
+            // localStorage 폴백
+            const localList = JSON.parse(localStorage.getItem('local_announcements') || '[]');
+            const localItem = localList.find(item => item.id === announcementId);
+            if (localItem) {
+                announcementData = localItem;
+                isLocalItem = true;
+                await renderPage();
+                return;
+            }
+
+            showToast('공고를 찾을 수 없습니다.', 'error');
+        } catch (e) {
+            console.error('공고 로드 실패:', e);
+            // Firebase 실패 시 localStorage 시도
+            const localList = JSON.parse(localStorage.getItem('local_announcements') || '[]');
+            const localItem = localList.find(item => item.id === announcementId);
+            if (localItem) {
+                announcementData = localItem;
+                isLocalItem = true;
+                await renderPage();
+            } else {
+                showToast('공고를 불러오는 중 오류가 발생했습니다.', 'error');
+            }
+        } finally {
+            hideLoading();
+        }
+    }
+
+    // ===== 지원자 수 실시간 구독 =====
+    function loadApplicantCount() {
+        if (unsubApplicantCount) { unsubApplicantCount(); unsubApplicantCount = null; }
+
+        if (isLocalItem) {
+            // localStorage에서 실제 제출 수 집계
+            try {
+                const local = JSON.parse(localStorage.getItem('local_applications') || '[]');
+                const count = local.filter(a => a.announcementId === announcementId).length;
+                document.getElementById('applicant-count').textContent =
+                    count > 0 ? count : (announcementData.applications || 0);
+            } catch(e) {
+                document.getElementById('applicant-count').textContent = announcementData.applications || 0;
+            }
+            return;
+        }
+
+        unsubApplicantCount = db.collection('applications')
+            .where('announcementId', '==', announcementId)
+            .onSnapshot(snap => {
+                document.getElementById('applicant-count').textContent = snap.size;
+            }, err => {
+                document.getElementById('applicant-count').textContent = announcementData.applications || 0;
+            });
+    }
+
+    // ===== 폼 렌더링 =====
+    async function renderPage() {
+        const d = announcementData;
+
+        document.getElementById('title').value        = d.title        || '';
+        document.getElementById('recruitCount').value = d.recruitCount || '';
+        document.getElementById('deadline').value     = d.deadline     || '';
+        document.getElementById('workLocation').value = d.workLocation || '';
+        document.getElementById('workPeriod').value   = d.workPeriod   || '';
+        document.getElementById('description').value  = d.description  || '';
+        document.getElementById('isFirstCome').checked     = !!d.isFirstCome;
+        document.getElementById('hasPreferredTime').checked = !!d.hasPreferredTime;
+
+        // 선택된 시간대 복원
+        selectedTimeSlots = new Set();
+        if (Array.isArray(d.preferredTimetable)) {
+            d.preferredTimetable.forEach(slot => selectedTimeSlots.add(slot.slotId || `${slot.dayIndex}-${slot.hour}`));
+        }
+
+        generateTimeTable();
+        setReadMode(true);
+        await loadApplicantCount();
+    }
+
+    // ===== 읽기 / 수정 모드 전환 =====
+    function setReadMode(readMode) {
+        isEditMode = !readMode;
+        const inputs = ['title', 'recruitCount', 'deadline', 'workLocation', 'workPeriod', 'description'];
+        inputs.forEach(id => { document.getElementById(id).disabled = readMode; });
+
+        document.getElementById('isFirstCome').disabled     = readMode;
+        document.getElementById('hasPreferredTime').disabled = readMode;
+
+        // 우대 시간 확인 버튼: 읽기 모드 + hasPreferredTime 일 때만 표시
+        const viewBtn = document.getElementById('view-time-btn');
+        viewBtn.style.display = (readMode && announcementData && announcementData.hasPreferredTime) ? 'inline-flex' : 'none';
+
+        // 모드 뱃지
+        const badge = document.getElementById('mode-badge');
+        badge.textContent = readMode ? '읽기 모드' : '수정 모드';
+        badge.className   = 'mode-badge ' + (readMode ? 'read' : 'edit');
+        document.getElementById('page-subtitle').textContent = readMode
+            ? '공고 내용을 확인합니다.'
+            : '내용을 수정하고 저장하세요.';
+
+        // 하단 버튼
+        const actionBtn = document.getElementById('action-btn');
+        if (readMode) {
+            actionBtn.textContent = '수정하기';
+            actionBtn.className   = 'btn btn-primary';
+        } else {
+            actionBtn.textContent = '내용 저장';
+            actionBtn.className   = 'btn btn-save';
+        }
+
+        // 수정 모드에서 hasPreferredTime 체크박스 이벤트 연결
+        const cb = document.getElementById('hasPreferredTime');
+        cb.onchange = readMode ? null : (e) => {
+            if (e.target.checked) openEditableTimetableModal();
+            else { selectedTimeSlots.clear(); refreshTimetable(); }
+        };
+    }
+
+    // ===== 하단 버튼 클릭 =====
+    function handleActionBtn() {
+        if (!isEditMode) {
+            // 읽기 → 수정 모드
+            setReadMode(false);
+        } else {
+            // 수정 모드 → 저장 확인 팝업
+            if (!validateForm()) return;
+            openSaveConfirmModal();
+        }
+    }
+
+    // ===== 폼 유효성 검사 =====
+    function validateForm() {
+        const title    = document.getElementById('title').value.trim();
+        const count    = parseInt(document.getElementById('recruitCount').value) || 0;
+        const deadline = document.getElementById('deadline').value;
+        const location = document.getElementById('workLocation').value.trim();
+        const desc     = document.getElementById('description').value.trim();
+
+        if (!title)    { showToast('공고제목을 입력해주세요.', 'error'); return false; }
+        if (count < 1) { showToast('모집인원을 입력해주세요.', 'error'); return false; }
+        if (!deadline) { showToast('마감일자를 입력해주세요.', 'error'); return false; }
+        if (!location) { showToast('근무지를 입력해주세요.', 'error'); return false; }
+        if (!desc)     { showToast('상세 모집 내용을 입력해주세요.', 'error'); return false; }
+        return true;
+    }
+
+    // ===== 저장 확인 팝업 =====
+    function openSaveConfirmModal()  { document.getElementById('save-confirm-modal').classList.add('active'); }
+    function closeSaveConfirmModal() { document.getElementById('save-confirm-modal').classList.remove('active'); }
+
+    // ===== 저장 실행 =====
+    async function confirmSave() {
+        closeSaveConfirmModal();
+        showLoading();
+
+        const hasPreferred = document.getElementById('hasPreferredTime').checked;
+        const preferredTimetable = hasPreferred
+            ? Array.from(selectedTimeSlots).map(slotId => {
+                const [dayIndex, hour] = slotId.split('-').map(Number);
+                return { day: DAYS[dayIndex], dayIndex, hour, slotId };
+              }).sort((a,b) => (a.dayIndex - b.dayIndex) || (a.hour - b.hour))
+            : [];
+
+        const updatedData = {
+            title:        document.getElementById('title').value.trim(),
+            recruitCount: parseInt(document.getElementById('recruitCount').value) || 0,
+            deadline:     document.getElementById('deadline').value,
+            workLocation: document.getElementById('workLocation').value.trim(),
+            workPeriod:   document.getElementById('workPeriod').value.trim(),
+            description:  document.getElementById('description').value.trim(),
+            isFirstCome:      document.getElementById('isFirstCome').checked,
+            hasPreferredTime: hasPreferred,
+            preferredTimetable
+        };
+
+        let saved = false;
+        try {
+            if (!isLocalItem) {
+                await db.collection('announcements').doc(announcementId).update({
+                    ...updatedData,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                saved = true;
+            }
+        } catch (e) {
+            console.warn('Firebase 저장 실패, localStorage 갱신:', e.message);
+        }
+
+        // localStorage 갱신 (로컬 항목이거나 Firebase 실패 시)
+        if (!saved || isLocalItem) {
+            try {
+                const localList = JSON.parse(localStorage.getItem('local_announcements') || '[]');
+                const idx = localList.findIndex(item => item.id === announcementId);
+                if (idx !== -1) {
+                    localList[idx] = { ...localList[idx], ...updatedData, updatedAt: new Date().toISOString() };
+                } else {
+                    localList.unshift({ ...announcementData, ...updatedData, updatedAt: new Date().toISOString() });
+                }
+                localStorage.setItem('local_announcements', JSON.stringify(localList));
+            } catch (localErr) { console.warn('localStorage 갱신 실패:', localErr); }
+        }
+
+        // 알림 발송
+        await sendUpdateNotifications(updatedData);
+
+        // announcementData 갱신
+        announcementData = { ...announcementData, ...updatedData };
+
+        hideLoading();
+        showToast('공고가 수정되었습니다.', 'success');
+        setReadMode(true);
+        // 우대 시간 버튼 노출 여부 갱신
+        document.getElementById('view-time-btn').style.display =
+            announcementData.hasPreferredTime ? 'inline-flex' : 'none';
+    }
+
+    // ===== 알림 발송 =====
+    async function sendUpdateNotifications(updatedData) {
+        try {
+            const appsSnap = await db.collection('applications')
+                .where('announcementId', '==', announcementId)
+                .get();
+            if (appsSnap.empty) return;
+
+            const batch = db.batch();
+            appsSnap.docs.forEach(doc => {
+                const studentId = doc.data().studentId || doc.data().userId;
+                if (!studentId) return;
+                const ref = db.collection('notifications').doc();
+                batch.set(ref, {
+                    recipientId: studentId,
+                    announcementId,
+                    announcementTitle: updatedData.title,
+                    type: 'announcement_updated',
+                    message: `지원하신 공고 "${updatedData.title}"의 내용이 수정되었습니다.`,
+                    isRead: false,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+            });
+            await batch.commit();
+        } catch (e) {
+            console.warn('알림 발송 실패 (무시):', e.message);
+        }
+    }
+
+    // ===== 공고 목록으로 =====
+    function goToList() { window.location.href = '공고목록.html'; }
+
+    // ===== 시간표 생성 =====
+    function generateTimeTable() {
+        const timetable = document.getElementById('timetable');
+        timetable.innerHTML = '';
+
+        // 헤더
+        const header = document.createElement('div');
+        header.className = 'timetable-header';
+        header.innerHTML = `<div class="timetable-cell"></div>` +
+            DAYS.map((d, i) => `<div class="timetable-cell day" data-day="${i}">${d}</div>`).join('');
+        timetable.appendChild(header);
+
+        // 시간 행
+        HOURS.forEach(hour => {
+            const row = document.createElement('div');
+            row.className = 'timetable-row';
+            row.innerHTML = `<div class="timetable-cell time" data-hour="${hour}">${hour}:00</div>` +
+                DAYS.map((_, di) => {
+                    const slotId = `${di}-${hour}`;
+                    const sel = selectedTimeSlots.has(slotId) ? ' selected' : '';
+                    return `<div class="timetable-cell time-slot${sel}" data-day="${di}" data-hour="${hour}" data-slot="${slotId}"></div>`;
+                }).join('');
+            timetable.appendChild(row);
+        });
+
+        // 편집 모드 클릭 이벤트 (이벤트 위임)
+        timetable.addEventListener('click', onTimetableClick);
+    }
+
+    function onTimetableClick(e) {
+        if (timetableReadonly) return;
+        const cell = e.target.closest('.time-slot');
+        const timeCell = e.target.closest('.timetable-cell.time:not(.time-slot)');
+        const dayCell  = e.target.closest('.timetable-cell.day');
+
+        if (cell) {
+            toggleSlot(cell.dataset.slot, cell);
+        } else if (timeCell) {
+            toggleRow(parseInt(timeCell.dataset.hour));
+        } else if (dayCell) {
+            toggleColumn(parseInt(dayCell.dataset.day));
+        }
+    }
+
+    function toggleSlot(slotId, cell) {
+        if (selectedTimeSlots.has(slotId)) { selectedTimeSlots.delete(slotId); cell.classList.remove('selected'); }
+        else                               { selectedTimeSlots.add(slotId);    cell.classList.add('selected'); }
+    }
+
+    function toggleRow(hour) {
+        const slotIds = DAYS.map((_, di) => `${di}-${hour}`);
+        const allSel  = slotIds.every(s => selectedTimeSlots.has(s));
+        slotIds.forEach(slotId => {
+            const cell = document.querySelector(`.time-slot[data-slot="${slotId}"]`);
+            if (!cell) return;
+            if (allSel) { selectedTimeSlots.delete(slotId); cell.classList.remove('selected'); }
+            else        { selectedTimeSlots.add(slotId);    cell.classList.add('selected'); }
+        });
+    }
+
+    function toggleColumn(dayIndex) {
+        const slotIds = HOURS.map(h => `${dayIndex}-${h}`);
+        const allSel  = slotIds.every(s => selectedTimeSlots.has(s));
+        slotIds.forEach(slotId => {
+            const cell = document.querySelector(`.time-slot[data-slot="${slotId}"]`);
+            if (!cell) return;
+            if (allSel) { selectedTimeSlots.delete(slotId); cell.classList.remove('selected'); }
+            else        { selectedTimeSlots.add(slotId);    cell.classList.add('selected'); }
+        });
+    }
+
+    function refreshTimetable() {
+        document.querySelectorAll('.timetable-cell.time-slot').forEach(cell => {
+            cell.classList.toggle('selected', selectedTimeSlots.has(cell.dataset.slot));
+        });
+    }
+
+    // ===== 시간표 모달 열기 (읽기 모드) =====
+    function openReadonlyTimetableModal() {
+        timetableReadonly = true;
+        document.getElementById('timetable').classList.add('readonly');
+        document.getElementById('timetable-modal-title').textContent = '우대 시간 확인';
+        document.getElementById('timetable-modal-desc').textContent  = '이 공고에서 우대하는 시간대입니다. (수정 불가)';
+        document.getElementById('timetable-modal-buttons').innerHTML =
+            `<button class="modal-btn modal-btn-cancel" onclick="closeTimetableModal()">닫기</button>`;
+        refreshTimetable();
+        document.getElementById('timetable-modal').classList.add('active');
+    }
+
+    // ===== 시간표 모달 열기 (편집 모드) =====
+    function openEditableTimetableModal() {
+        timetableReadonly = false;
+        document.getElementById('timetable').classList.remove('readonly');
+        document.getElementById('timetable-modal-title').textContent = '특정 시간 우대 설정';
+        document.getElementById('timetable-modal-desc').textContent  = '우대하고 싶은 시간대를 클릭하여 선택하세요. 학생의 시간표와 일치할 시 가산점을 부여합니다.';
+        document.getElementById('timetable-modal-buttons').innerHTML =
+            `<button class="modal-btn modal-btn-confirm" onclick="confirmTimeTable()">확인 / 저장</button>`;
+        refreshTimetable();
+        document.getElementById('timetable-modal').classList.add('active');
+    }
+
+    function closeTimetableModal() {
+        document.getElementById('timetable-modal').classList.remove('active');
+        // 편집 모드에서 선택 없이 닫으면 체크박스 해제
+        if (!timetableReadonly && selectedTimeSlots.size === 0) {
+            document.getElementById('hasPreferredTime').checked = false;
+        }
+    }
+
+    function confirmTimeTable() {
+        document.getElementById('timetable-modal').classList.remove('active');
+        showToast(`${selectedTimeSlots.size}개의 시간대가 선택되었습니다.`, 'success');
+    }
+
+    // ===== 로그아웃 =====
+    function handleLogout() {
+        if (confirm('로그아웃하시겠습니까?')) {
+            sessionStorage.removeItem('adminStaffEmail');
+            window.location.href = '교직원로그인.html';
+        }
+    }
+
+    // ===== 토스트 =====
+    function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        toast.className = `toast ${type}`;
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        setTimeout(() => {
+            toast.style.animation = 'slideOut 0.3s ease forwards';
+            setTimeout(() => { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 300);
+        }, 3500);
+    }
+
+    // ===== 모달 외부 클릭 닫기 =====
+    document.getElementById('timetable-modal').addEventListener('click', e => {
+        if (e.target.id === 'timetable-modal') closeTimetableModal();
+    });
+    document.getElementById('save-confirm-modal').addEventListener('click', e => {
+        if (e.target.id === 'save-confirm-modal') closeSaveConfirmModal();
+    });
+
+    // ===== 초기화 =====
+    document.addEventListener('DOMContentLoaded', loadAnnouncement);
+</script>
+</body>
+</html>

@@ -1,0 +1,722 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>숙명여대 근로장학 선발 시스템 - 지원서 보관함</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif;
+            background-color: #f8fafc;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        /* ===== 헤더 ===== */
+        .header {
+            background-color: #003366;
+            color: white;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-title {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            user-select: none;
+            transition: opacity 0.2s ease;
+        }
+
+        
+        .header-title:hover {
+            opacity: 0.82;
+        }
+
+        .header-user {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .logout-btn {
+            background-color: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s ease;
+        }
+
+        .logout-btn:hover {
+            background-color: rgba(255, 255, 255, 0.3);
+        }
+
+        /* ===== 메인 컨테이너 ===== */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 32px 24px;
+        }
+
+        /* ===== 섹션 ===== */
+        .section {
+            margin-bottom: 48px;
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #003366;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 3px solid #003366;
+            display: inline-block;
+        }
+
+        /* ===== 리스트 컨테이너 ===== */
+        .list-container {
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+            margin-bottom: 24px;
+        }
+
+        .list-header {
+            background-color: #e6f0fa;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 600;
+            color: #003366;
+            border-bottom: 1px solid #d0e0f0;
+            font-size: 14px;
+        }
+
+        .list-header-department {
+            width: 120px;
+            flex-shrink: 0;
+        }
+
+        .list-header-title {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .list-header-status {
+            width: 100px;
+            flex-shrink: 0;
+        }
+
+        .list-header-actions {
+            width: 180px;
+            flex-shrink: 0;
+            text-align: right;
+        }
+
+        /* ===== 리스트 항목 ===== */
+        .list-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px 20px;
+            border-bottom: 1px solid #e8ecf1;
+            transition: background-color 0.2s ease;
+        }
+
+        .list-item:last-child {
+            border-bottom: none;
+        }
+
+        .list-item:hover {
+            background-color: #f8fafc;
+        }
+
+        .list-item-department {
+            width: 120px;
+            flex-shrink: 0;
+            font-size: 14px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .list-item-title {
+            flex: 1;
+            min-width: 0;
+            font-size: 15px;
+            color: #333;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .list-item-status {
+            width: 100px;
+            flex-shrink: 0;
+            font-size: 13px;
+            color: #666;
+            text-align: center;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .status-unread {
+            background-color: #e6f0fa;
+            color: #003366;
+        }
+
+        .status-read {
+            background-color: #e8e8e8;
+            color: #666;
+        }
+
+        .status-draft {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+
+        .status-rejected {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+
+        .list-item-actions {
+            width: 180px;
+            flex-shrink: 0;
+            display: flex;
+            gap: 8px;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+        }
+
+        /* ===== 버튼 ===== */
+        .btn {
+            padding: 7px 14px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background-color: white;
+            color: #333;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            border-color: #003366;
+            color: #003366;
+            background-color: #f0f6fb;
+        }
+
+        .btn-primary {
+            background-color: #003366;
+            color: white;
+            border-color: #003366;
+        }
+
+        .btn-primary:hover {
+            background-color: #002244;
+            border-color: #002244;
+        }
+
+        .btn-danger {
+            background-color: #dc3545;
+            color: white;
+            border-color: #dc3545;
+        }
+
+        .btn-danger:hover {
+            background-color: #c82333;
+            border-color: #c82333;
+        }
+
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+            border-color: #6c757d;
+        }
+
+        .btn-secondary:hover {
+            background-color: #5a6268;
+            border-color: #5a6268;
+        }
+
+        /* ===== 페이지네이션 ===== */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 16px;
+            padding: 16px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .pagination-link {
+            cursor: pointer;
+            color: #003366;
+            font-weight: 500;
+            transition: color 0.2s ease;
+        }
+
+        .pagination-link:hover {
+            color: #002244;
+            text-decoration: underline;
+        }
+
+        .pagination-link.disabled {
+            color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .pagination-info {
+            color: #666;
+        }
+
+        /* ===== 빈 상태 ===== */
+        .empty-state {
+            padding: 48px 24px;
+            text-align: center;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .empty-state-text {
+            font-size: 16px;
+            color: #666;
+        }
+
+        /* ===== 반응형 디자인 ===== */
+        @media (max-width: 1024px) {
+            .list-header-department,
+            .list-item-department {
+                width: 100px;
+            }
+
+            .list-header-actions,
+            .list-item-actions {
+                width: 150px;
+            }
+
+            .btn {
+                padding: 6px 10px;
+                font-size: 12px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                gap: 12px;
+                text-align: center;
+            }
+
+            .header-title {
+                font-size: 16px;
+            }
+
+            
+        .header-title:hover {
+            opacity: 0.82;
+        }
+
+        .header-user {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .container {
+                padding: 20px 16px;
+            }
+
+            .list-header,
+            .list-item {
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+
+            .list-header-department,
+            .list-item-department {
+                width: 80px;
+                font-size: 12px;
+            }
+
+            .list-header-title,
+            .list-item-title {
+                flex-basis: 100%;
+                order: 2;
+            }
+
+            .list-header-status,
+            .list-item-status {
+                width: 70px;
+                order: 3;
+            }
+
+            .list-header-actions,
+            .list-item-actions {
+                width: 100%;
+                order: 4;
+                justify-content: flex-start;
+            }
+
+            .btn {
+                padding: 6px 10px;
+                font-size: 12px;
+                flex: 1 1 calc(50% - 4px);
+            }
+        }
+
+        @media (max-width: 480px) {
+            .section-title {
+                font-size: 18px;
+            }
+
+            .list-header-department,
+            .list-item-department {
+                width: 70px;
+                font-size: 11px;
+            }
+
+            .list-item-title {
+                font-size: 14px;
+            }
+
+            .btn {
+                flex: 1 1 calc(50% - 4px);
+                padding: 6px 8px;
+                font-size: 11px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 헤더 -->
+    <header class="header">
+        <div class="header-title" onclick="window.location.href='교직원main.html'" title="교직원 메인으로 이동">숙명여대 근로장학 선발 시스템 (교직원)</div>
+        <div class="header-user">
+            <span id="student-name">김숙명 학생</span>
+            <button class="logout-btn" onclick="logout()">로그아웃</button>
+        </div>
+    </header>
+
+    <!-- 메인 컨테이너 -->
+    <div class="container">
+        <!-- 지원 내역 섹션 -->
+        <section class="section">
+            <h2 class="section-title">📋 지원 내역</h2>
+            <div class="list-container">
+                <div class="list-header">
+                    <div class="list-header-department">담당 부서</div>
+                    <div class="list-header-title">공고 제목</div>
+                    <div class="list-header-status">상태</div>
+                    <div class="list-header-actions">작업</div>
+                </div>
+                <div id="applications-list">
+                    <!-- 동적으로 생성될 항목들 -->
+                </div>
+            </div>
+            <div class="pagination">
+                <span class="pagination-link disabled" id="applications-prev" onclick="prevApplicationsPage()">← 이전</span>
+                <span class="pagination-info">
+                    <span id="applications-page-info">1 / 1</span>
+                </span>
+                <span class="pagination-link" id="applications-next" onclick="nextApplicationsPage()">다음 →</span>
+            </div>
+        </section>
+
+        <!-- 임시 보관함 섹션 -->
+        <section class="section">
+            <h2 class="section-title">💾 임시 보관함</h2>
+            <div class="list-container">
+                <div class="list-header">
+                    <div class="list-header-department">담당 부서</div>
+                    <div class="list-header-title">공고 제목</div>
+                    <div class="list-header-status">상태</div>
+                    <div class="list-header-actions">작업</div>
+                </div>
+                <div id="drafts-list">
+                    <!-- 동적으로 생성될 임시 보관 항목들 -->
+                </div>
+            </div>
+            <div class="pagination">
+                <span class="pagination-link disabled" id="drafts-prev" onclick="prevDraftsPage()">← 이전</span>
+                <span class="pagination-info">
+                    <span id="drafts-page-info">1 / 1</span>
+                </span>
+                <span class="pagination-link" id="drafts-next" onclick="nextDraftsPage()">다음 →</span>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // ===== 데이터 관리 =====
+        const ITEMS_PER_PAGE = 5;
+        let applicationsPage = 1;
+        let draftsPage = 1;
+
+        // 예시 데이터: 지원 내역
+        let applications = [
+            { id: 'app1', department: '취업지원과', title: '2024년 봄학기 근로장학생 모집 (행정업무)', status: 'unread', submittedAt: '2024-03-15' },
+            { id: 'app2', department: '도서관', title: '2024년 도서관 근로장학생 선발', status: 'read', submittedAt: '2024-03-10' },
+            { id: 'app3', department: '학생지원과', title: '학습멘토 근로장학생 모집', status: 'read', submittedAt: '2024-03-05' },
+            { id: 'app4', department: '입학사정관실', title: '입학전형 지원 인력 모집', status: 'read', submittedAt: '2024-03-01' },
+        ];
+
+        // LocalStorage에서 임시 보관 데이터 불러오기
+        function loadDraftsFromStorage() {
+            const stored = localStorage.getItem('applicationDrafts');
+            return stored ? JSON.parse(stored) : [];
+        }
+
+        // LocalStorage에 임시 보관 데이터 저장
+        function saveDraftsToStorage(drafts) {
+            localStorage.setItem('applicationDrafts', JSON.stringify(drafts));
+        }
+
+        // 초기 예시 데이터를 LocalStorage에 저장 (첫 실행 시에만)
+        function initializeDrafts() {
+            let drafts = loadDraftsFromStorage();
+            if (drafts.length === 0) {
+                drafts = [
+                    { id: 'draft1', department: '행정실', title: '2024년 행정실 근로장학생 모집', status: 'draft', createdAt: '2024-03-20', isClosed: false },
+                    { id: 'draft2', department: '기숙사운영과', title: '기숙사 생활지도원 모집', status: 'draft', createdAt: '2024-03-18', isClosed: false },
+                    { id: 'draft3', department: '국제교류팀', title: '국제교류 업무 지원', status: 'draft', createdAt: '2024-03-17', isClosed: true },
+                ];
+                saveDraftsToStorage(drafts);
+            }
+            return drafts;
+        }
+
+        // 임시 보관 데이터 필터링 (마감된 공고 제외)
+        function getActiveDrafts() {
+            const drafts = loadDraftsFromStorage();
+            return drafts.filter(draft => !draft.isClosed);
+        }
+
+        // ===== 렌더링 함수 =====
+        function renderApplications() {
+            const container = document.getElementById('applications-list');
+            const startIdx = (applicationsPage - 1) * ITEMS_PER_PAGE;
+            const endIdx = startIdx + ITEMS_PER_PAGE;
+            const pageData = applications.slice(startIdx, endIdx);
+
+            if (pageData.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📭</div><div class="empty-state-text">지원 내역이 없습니다.</div></div>';
+                document.getElementById('applications-page-info').textContent = '0 / 0';
+                updateApplicationsPagination();
+                return;
+            }
+
+            container.innerHTML = pageData.map(app => `
+                <div class="list-item">
+                    <div class="list-item-department">${app.department}</div>
+                    <div class="list-item-title" title="${app.title}">${app.title}</div>
+                    <div class="list-item-status">
+                        <span class="status-badge ${app.status === 'unread' ? 'status-unread' : 'status-read'}">
+                            ${app.status === 'unread' ? '읽지 않음' : '읽음'}
+                        </span>
+                    </div>
+                    <div class="list-item-actions">
+                        <button class="btn btn-danger" onclick="cancelApplication('${app.id}')">취소</button>
+                    </div>
+                </div>
+            `).join('');
+
+            const totalPages = Math.ceil(applications.length / ITEMS_PER_PAGE);
+            document.getElementById('applications-page-info').textContent = `${applicationsPage} / ${totalPages}`;
+            updateApplicationsPagination();
+        }
+
+        function renderDrafts() {
+            const container = document.getElementById('drafts-list');
+            const drafts = getActiveDrafts();
+            const startIdx = (draftsPage - 1) * ITEMS_PER_PAGE;
+            const endIdx = startIdx + ITEMS_PER_PAGE;
+            const pageData = drafts.slice(startIdx, endIdx);
+
+            if (pageData.length === 0) {
+                container.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📁</div><div class="empty-state-text">임시 보관된 지원서가 없습니다.</div></div>';
+                document.getElementById('drafts-page-info').textContent = '0 / 0';
+                updateDraftsPagination();
+                return;
+            }
+
+            container.innerHTML = pageData.map(draft => `
+                <div class="list-item">
+                    <div class="list-item-department">${draft.department}</div>
+                    <div class="list-item-title" title="${draft.title}">${draft.title}</div>
+                    <div class="list-item-status">
+                        <span class="status-badge status-draft">작성중</span>
+                    </div>
+                    <div class="list-item-actions">
+                        <button class="btn btn-primary" onclick="viewDraft('${draft.id}')">열람</button>
+                        <button class="btn btn-secondary" onclick="submitDraft('${draft.id}')">제출</button>
+                        <button class="btn btn-danger" onclick="deleteDraft('${draft.id}')">삭제</button>
+                    </div>
+                </div>
+            `).join('');
+
+            const totalPages = Math.ceil(drafts.length / ITEMS_PER_PAGE);
+            document.getElementById('drafts-page-info').textContent = `${draftsPage} / ${totalPages}`;
+            updateDraftsPagination();
+        }
+
+        // 페이지네이션 상태 업데이트
+        function updateApplicationsPagination() {
+            const totalPages = Math.ceil(applications.length / ITEMS_PER_PAGE);
+            document.getElementById('applications-prev').classList.toggle('disabled', applicationsPage === 1);
+            document.getElementById('applications-next').classList.toggle('disabled', applicationsPage === totalPages);
+        }
+
+        function updateDraftsPagination() {
+            const drafts = getActiveDrafts();
+            const totalPages = Math.ceil(drafts.length / ITEMS_PER_PAGE) || 1;
+            document.getElementById('drafts-prev').classList.toggle('disabled', draftsPage === 1);
+            document.getElementById('drafts-next').classList.toggle('disabled', draftsPage === totalPages);
+        }
+
+        // ===== 버튼 이벤트 핸들러 =====
+        function viewDraft(draftId) {
+            alert(`[${draftId}] 지원서 작성 페이지로 이동합니다.`);
+            // 실제 구현: window.location.href = `/application/edit/${draftId}`;
+        }
+
+        function submitDraft(draftId) {
+            const drafts = loadDraftsFromStorage();
+            const draftIdx = drafts.findIndex(d => d.id === draftId);
+            
+            if (draftIdx !== -1) {
+                const draft = drafts[draftIdx];
+                // 임시 보관함에서 제거
+                drafts.splice(draftIdx, 1);
+                saveDraftsToStorage(drafts);
+
+                // 지원 내역에 추가
+                applications.unshift({
+                    id: draft.id,
+                    department: draft.department,
+                    title: draft.title,
+                    status: 'unread',
+                    submittedAt: new Date().toISOString().split('T')[0]
+                });
+
+                alert(`✓ 지원서가 제출되었습니다.`);
+                render();
+            }
+        }
+
+        function deleteDraft(draftId) {
+            if (confirm('정말로 이 지원서를 삭제하시겠습니까? 작성 내용은 복구될 수 없습니다.')) {
+                const drafts = loadDraftsFromStorage();
+                const draftIdx = drafts.findIndex(d => d.id === draftId);
+                
+                if (draftIdx !== -1) {
+                    drafts.splice(draftIdx, 1);
+                    saveDraftsToStorage(drafts);
+                    
+                    // 현재 페이지의 항목 수가 0이 되면 이전 페이지로 이동
+                    const activeDrafts = getActiveDrafts();
+                    const totalPages = Math.ceil(activeDrafts.length / ITEMS_PER_PAGE) || 1;
+                    if (draftsPage > totalPages) {
+                        draftsPage = totalPages;
+                    }
+
+                    alert('✓ 지원서가 삭제되었습니다.');
+                    render();
+                }
+            }
+        }
+
+        function cancelApplication(appId) {
+            if (confirm('정말로 이 지원을 취소하시겠습니까?')) {
+                applications = applications.filter(app => app.id !== appId);
+                alert('✓ 지원이 취소되었습니다.');
+                
+                // 현재 페이지의 항목 수가 0이 되면 이전 페이지로 이동
+                const totalPages = Math.ceil(applications.length / ITEMS_PER_PAGE) || 1;
+                if (applicationsPage > totalPages) {
+                    applicationsPage = totalPages;
+                }
+
+                render();
+            }
+        }
+
+        // ===== 페이지네이션 네비게이션 =====
+        function prevApplicationsPage() {
+            if (applicationsPage > 1) {
+                applicationsPage--;
+                renderApplications();
+            }
+        }
+
+        function nextApplicationsPage() {
+            const totalPages = Math.ceil(applications.length / ITEMS_PER_PAGE);
+            if (applicationsPage < totalPages) {
+                applicationsPage++;
+                renderApplications();
+            }
+        }
+
+        function prevDraftsPage() {
+            if (draftsPage > 1) {
+                draftsPage--;
+                renderDrafts();
+            }
+        }
+
+        function nextDraftsPage() {
+            const drafts = getActiveDrafts();
+            const totalPages = Math.ceil(drafts.length / ITEMS_PER_PAGE) || 1;
+            if (draftsPage < totalPages) {
+                draftsPage++;
+                renderDrafts();
+            }
+        }
+
+        // ===== 기타 기능 =====
+        function logout() {
+            alert('로그아웃 되었습니다.');
+            // 실제 구현: window.location.href = '/logout';
+        }
+
+        // 전체 렌더링
+        function render() {
+            renderApplications();
+            renderDrafts();
+        }
+
+        // 페이지 로드 시 초기화
+        window.addEventListener('DOMContentLoaded', () => {
+            initializeDrafts();
+            render();
+        });
+    </script>
+</body>
+</html>

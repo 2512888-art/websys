@@ -1,0 +1,1070 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>공고 작성 - 숙명여대 근로장학 선발 시스템</title>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', 'Arial', sans-serif;
+            background-color: #edf2f7;
+            color: #334155;
+            line-height: 1.6;
+        }
+
+        /* ===== GLOBAL HEADER ===== */
+        .admin-header {
+            background: linear-gradient(135deg, #002244 0%, #003366 100%);
+            color: white;
+            padding: 18px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0, 51, 102, 0.16);
+        }
+
+        .header-title {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            user-select: none;
+            transition: opacity 0.2s ease;
+        }
+
+        
+        .header-title:hover {
+            opacity: 0.82;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .department-info {
+            font-size: 14px;
+            color: #dbeafe;
+        }
+
+        .notification-badge {
+            position: relative;
+            cursor: pointer;
+            font-size: 20px;
+            transition: transform 0.2s ease;
+        }
+
+        .notification-badge:hover {
+            transform: scale(1.1);
+        }
+
+        .logout-btn {
+            background-color: rgba(255, 255, 255, 0.15);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .logout-btn:hover {
+            background-color: rgba(255, 255, 255, 0.25);
+        }
+
+        /* ===== MAIN CONTENT ===== */
+        .admin-container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 32px 24px;
+        }
+
+        .page-header {
+            margin-bottom: 32px;
+        }
+
+        .page-title {
+            font-size: 28px;
+            font-weight: 900;
+            color: #0f172a;
+            margin-bottom: 8px;
+        }
+
+        .page-subtitle {
+            font-size: 14px;
+            color: #64748b;
+        }
+
+        /* ===== FORM SECTION ===== */
+        .form-card {
+            background-color: #ffffff;
+            border: 1px solid #cfe3f8;
+            border-radius: 20px;
+            padding: 28px;
+            box-shadow: 0 2px 8px rgba(0, 51, 102, 0.06);
+        }
+
+        .form-section-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #003366;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .form-group {
+            margin-bottom: 24px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            color: #0f172a;
+            margin-bottom: 8px;
+        }
+
+        .required {
+            color: #ef4444;
+            margin-left: 4px;
+        }
+
+        .form-input,
+        .form-textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            font-size: 14px;
+            font-family: inherit;
+            transition: all 0.2s ease;
+        }
+
+        .date-preview {
+            margin-top: 8px;
+            font-size: 13px;
+            color: #475569;
+        }
+
+        .form-input:focus,
+        .form-textarea:focus {
+            outline: none;
+            border-color: #003366;
+            box-shadow: 0 0 0 3px rgba(0, 51, 102, 0.1);
+        }
+
+        .form-textarea {
+            resize: vertical;
+            min-height: 150px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .input-unit {
+            position: relative;
+        }
+
+        .unit-label {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 13px;
+            color: #64748b;
+            pointer-events: none;
+        }
+
+        .form-input[type="number"] {
+            padding-right: 40px;
+        }
+
+        /* ===== CHECKBOX OPTIONS ===== */
+        .checkbox-group {
+            margin-top: 28px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            cursor: pointer;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #003366;
+        }
+
+        .checkbox-label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #0f172a;
+            cursor: pointer;
+        }
+
+        /* ===== BUTTON GROUP ===== */
+        .button-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 32px;
+            justify-content: flex-end;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background-color: #003366;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background-color: #001f3d;
+        }
+
+        .btn-primary:disabled {
+            background-color: #cbd5e1;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background-color: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+
+        .btn-secondary:hover {
+            background-color: #e2e8f0;
+        }
+
+        /* ===== MODAL ===== */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background-color: white;
+            border-radius: 20px;
+            padding: 22px;
+            max-width: 760px;
+            width: min(95%, 760px);
+            max-height: 95vh;
+            overflow-y: visible;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #64748b;
+            transition: color 0.2s ease;
+        }
+
+        .modal-close:hover {
+            color: #0f172a;
+        }
+
+        /* ===== TIME TABLE GRID ===== */
+        .timetable {
+            display: grid;
+            grid-template-columns: 60px repeat(7, 1fr);
+            gap: 0;
+            margin-bottom: 24px;
+            border: 1px solid #cbd5e1;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .timetable-header,
+        .timetable-row {
+            display: contents;
+        }
+
+        .timetable-cell {
+            border: 1px solid #e2e8f0;
+            padding: 8px 6px;
+            text-align: center;
+            font-size: 12px;
+            background-color: #f8fafc;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .timetable-cell.time {
+            background-color: #eff6ff;
+            font-weight: 700;
+            color: #003366;
+            cursor: pointer;
+        }
+
+        .timetable-cell.day {
+            background-color: #eff6ff;
+            font-weight: 700;
+            color: #003366;
+            cursor: pointer;
+        }
+
+        .timetable-cell.time-slot {
+            background-color: #ffffff;
+            padding: 0;
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            min-height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.15s ease;
+        }
+
+        .timetable-cell.time-slot:hover {
+            background-color: #f0f9ff;
+        }
+
+        .timetable-cell.time-slot.selected {
+            background-color: #a78bfa;
+            font-weight: 700;
+        }
+
+        .timetable-cell.time-slot.selected::after {
+            content: '✔';
+            color: white;
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        /* ===== MODAL BUTTONS ===== */
+        .modal-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 28px;
+            padding-top: 20px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .modal-btn {
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s ease;
+        }
+
+        .modal-btn-confirm {
+            background-color: #003366;
+            color: white;
+        }
+
+        .modal-btn-confirm:hover {
+            background-color: #001f3d;
+        }
+
+        .modal-btn-cancel {
+            background-color: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+        }
+
+        .modal-btn-cancel:hover {
+            background-color: #e2e8f0;
+        }
+
+        /* ===== TOAST MESSAGE ===== */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background-color: #0f172a;
+            color: white;
+            padding: 16px 24px;
+            border-radius: 12px;
+            font-size: 14px;
+            z-index: 2000;
+            animation: slideIn 0.3s ease;
+        }
+
+        .toast.error {
+            background-color: #ef4444;
+        }
+
+        .toast.success {
+            background-color: #10b981;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .admin-container {
+                padding: 20px 16px;
+            }
+
+            .form-card {
+                padding: 20px;
+            }
+
+            .page-title {
+                font-size: 24px;
+            }
+
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .timetable {
+                grid-template-columns: 50px repeat(7, 1fr);
+                font-size: 12px;
+            }
+
+            .modal-content {
+                padding: 20px;
+            }
+
+            .button-group {
+                flex-direction: column;
+            }
+
+            .btn {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- GLOBAL HEADER -->
+    <header class="admin-header">
+        <div class="header-title" onclick="window.location.href='교직원main.html'" title="교직원 메인으로 이동">숙명여대 근로장학 선발 시스템 (교직원)</div>
+        <div class="header-right">
+            <div class="department-info">
+                부서: <span id="dept-name">장학팀</span>
+            </div>
+            <div class="notification-badge">🔔</div>
+            <button class="logout-btn" onclick="handleLogout()">로그아웃</button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <div class="admin-container">
+        <div class="page-header">
+            <h1 class="page-title">공고 작성</h1>
+            <p class="page-subtitle">새로운 근로장학 공고를 작성하고 우대 조건을 설정하세요.</p>
+        </div>
+
+        <!-- FORM CARD -->
+        <div class="form-card">
+            <!-- BASIC INFO SECTION -->
+            <div class="form-section-title">공고 기본 정보</div>
+
+            <!-- 공고제목 -->
+            <div class="form-group">
+                <label class="form-label">공고제목<span class="required">*</span></label>
+                <input type="text" id="title" class="form-input" placeholder="예: 2024년 상반기 근로장학생 모집" />
+            </div>
+
+            <!-- 모집인원 & 마감일자 -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">모집인원<span class="required">*</span></label>
+                    <div class="input-unit">
+                        <input type="number" id="recruitCount" class="form-input" placeholder="0" min="1" />
+                        <span class="unit-label">명</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">마감일자<span class="required">*</span></label>
+                    <input type="date" id="deadline" class="form-input" placeholder="yyyy/mm/dd" title="yyyy/mm/dd" />
+                </div>
+            </div>
+
+            <!-- 근무지 & 근무기간 -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label">근무지<span class="required">*</span></label>
+                    <input type="text" id="workLocation" class="form-input" placeholder="예: 중앙도서관 3층" />
+                </div>
+                <div class="form-group">
+                    <label class="form-label">근무기간</label>
+                    <input type="text" id="workPeriod" class="form-input" placeholder="예: 2024.03 ~ 2024.06" />
+                </div>
+            </div>
+
+            <!-- 상세 모집 내용 -->
+            <div class="form-group">
+                <label class="form-label">상세 모집 내용<span class="required">*</span></label>
+                <textarea id="description" class="form-textarea" placeholder="공고에 대한 상세한 내용을 입력해주세요. (업무 내용, 근무 조건, 급여 등)"></textarea>
+            </div>
+
+            <!-- OPTIONS SECTION -->
+            <div class="checkbox-group">
+                <label class="checkbox-item">
+                    <input type="checkbox" id="isFirstCome" />
+                    <span class="checkbox-label">선착순 (지정 마감일 이전, 모집인원 도달 시 자동 마감)</span>
+                </label>
+
+                <label class="checkbox-item">
+                    <input type="checkbox" id="hasPreferredTime" />
+                    <span class="checkbox-label">특정 시간 우대 (시간표 매칭 시 가산점 부여)</span>
+                </label>
+            </div>
+
+            <!-- BUTTON GROUP -->
+            <div class="button-group">
+                <button type="button" class="btn btn-secondary" onclick="handleCancel()">← 작성 취소</button>
+                <button type="button" class="btn btn-primary" id="publish-btn" onclick="handlePublish()">게시하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TIME TABLE MODAL -->
+    <div class="modal-overlay" id="timetable-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">특정 시간 우대 옵션 설정</h3>
+                <button class="modal-close" onclick="closeTimeTableModal()">✕</button>
+            </div>
+
+            <p style="font-size: 14px; color: #64748b; margin-bottom: 20px;">
+                우대하고 싶은 시간대를 클릭하여 선택하세요. 학생의 시간표와 일치할 시 가산점을 부여합니다.
+            </p>
+
+            <!-- TIMETABLE GRID -->
+            <div class="timetable" id="timetable">
+                <!-- 헤더 행 (요일) -->
+                <div class="timetable-header">
+                    <div class="timetable-cell"></div>
+                    <div class="timetable-cell day" data-day="0" onclick="toggleColumn(0)">월</div>
+                    <div class="timetable-cell day" data-day="1" onclick="toggleColumn(1)">화</div>
+                    <div class="timetable-cell day" data-day="2" onclick="toggleColumn(2)">수</div>
+                    <div class="timetable-cell day" data-day="3" onclick="toggleColumn(3)">목</div>
+                    <div class="timetable-cell day" data-day="4" onclick="toggleColumn(4)">금</div>
+                    <div class="timetable-cell day" data-day="5" onclick="toggleColumn(5)">토</div>
+                    <div class="timetable-cell day" data-day="6" onclick="toggleColumn(6)">일</div>
+                </div>
+
+                <!-- 시간 행 -->
+                <!-- JavaScript에서 동적으로 생성 -->
+            </div>
+
+            <!-- MODAL BUTTONS -->
+            <div class="modal-buttons">
+                <button class="modal-btn modal-btn-confirm" onclick="confirmTimeTable()">확인 / 저장</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== FIREBASE INITIALIZATION =====
+        const firebaseConfig = {
+            apiKey: "AIzaSyA2GmvQsdcUOPCBYGJIZeAb_5jrPyGVDbw",
+            authDomain: "websys-5c127.firebaseapp.com",
+            projectId: "websys-5c127",
+            storageBucket: "websys-5c127.firebasestorage.app",
+            messagingSenderId: "424465597614",
+            appId: "1:424465597614:web:e7b29828a05a38c97e593f"
+        };
+
+        try {
+            firebase.initializeApp(firebaseConfig);
+        } catch (e) {
+            console.log("Firebase already initialized");
+        }
+
+        const db = firebase.firestore();
+
+        // ===== GLOBAL STATE =====
+        const staffEmail = sessionStorage.getItem('adminStaffEmail') || 'scholarship@sookmyung.ac.kr';
+        const departmentMap = {
+            'scholarship@sookmyung.ac.kr': '장학팀',
+            'library@sookmyung.ac.kr': '중앙도서관',
+            'tesol@sookmyung.ac.kr': 'TESOL 행정실',
+        };
+
+        var formData = {
+            title: '',
+            recruitCount: 0,
+            deadline: '',
+            workLocation: '',
+            workPeriod: '',
+            description: '',
+            isFirstCome: false,
+            hasPreferredTime: false,
+            preferredTimetable: []
+        };
+
+        var selectedTimeSlots = new Set();
+        const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+        const HOURS = Array.from({ length: 11 }, (_, i) => i + 9); // 9 ~ 19
+
+        function syncFormDataFromInputs() {
+            formData.title = document.getElementById('title').value.trim();
+            formData.recruitCount = parseInt(document.getElementById('recruitCount').value, 10) || 0;
+            formData.deadline = document.getElementById('deadline').value;
+            formData.workLocation = document.getElementById('workLocation').value.trim();
+            formData.workPeriod = document.getElementById('workPeriod').value.trim();
+            formData.description = document.getElementById('description').value.trim();
+            formData.isFirstCome = document.getElementById('isFirstCome').checked;
+            formData.hasPreferredTime = document.getElementById('hasPreferredTime').checked;
+
+            if (formData.hasPreferredTime) {
+                syncPreferredTimetableFromSelection();
+            } else {
+                formData.preferredTimetable = [];
+            }
+        }
+
+        function syncPreferredTimetableFromSelection() {
+            formData.preferredTimetable = Array.from(selectedTimeSlots)
+                .map(slotId => {
+                    const [dayIndex, hour] = slotId.split('-').map(Number);
+                    return {
+                        day: DAYS[dayIndex],
+                        dayIndex,
+                        hour,
+                        slotId
+                    };
+                })
+                .sort((a, b) => (a.dayIndex - b.dayIndex) || (a.hour - b.hour));
+        }
+
+        // ===== INITIALIZATION =====
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('dept-name').textContent = departmentMap[staffEmail] || '관리자';
+            document.getElementById('deadline').setAttribute('min', new Date().toISOString().split('T')[0]);
+            generateTimeTable();
+            setupFormListeners();
+            validateForm();
+        });
+
+        // ===== FORM LISTENERS =====
+        function setupFormListeners() {
+            document.getElementById('title').addEventListener('input', (e) => {
+                formData.title = e.target.value;
+                validateForm();
+            });
+
+            document.getElementById('recruitCount').addEventListener('input', (e) => {
+                formData.recruitCount = parseInt(e.target.value) || 0;
+                validateForm();
+            });
+
+            document.getElementById('deadline').addEventListener('change', (e) => {
+                formData.deadline = e.target.value;
+                validateForm();
+            });
+
+            document.getElementById('workLocation').addEventListener('input', (e) => {
+                formData.workLocation = e.target.value;
+                validateForm();
+            });
+
+            document.getElementById('workPeriod').addEventListener('input', (e) => {
+                formData.workPeriod = e.target.value;
+                validateForm();
+            });
+
+            document.getElementById('description').addEventListener('input', (e) => {
+                formData.description = e.target.value;
+                validateForm();
+            });
+
+            document.getElementById('isFirstCome').addEventListener('change', (e) => {
+                formData.isFirstCome = e.target.checked;
+            });
+
+            document.getElementById('hasPreferredTime').addEventListener('change', (e) => {
+                formData.hasPreferredTime = e.target.checked;
+                if (e.target.checked) {
+                    toggleTimeTableModal();
+                } else {
+                    closeTimeTableModal();
+                    clearPreferredTimeSelection();
+                }
+            });
+        }
+
+        // ===== FORM VALIDATION =====
+        function validateForm() {
+            syncFormDataFromInputs();
+            const isValid = formData.title.trim() !== '' &&
+                formData.recruitCount > 0 &&
+                formData.deadline !== '' &&
+                formData.workLocation.trim() !== '' &&
+                formData.description.trim() !== '';
+
+            document.getElementById('publish-btn').disabled = !isValid;
+        }
+
+        // ===== TIME TABLE MODAL =====
+        function generateTimeTable() {
+            const timetable = document.getElementById('timetable');
+            
+            // 기존 행 제거 (헤더 제외)
+            const existingRows = timetable.querySelectorAll('.timetable-row');
+            existingRows.forEach(row => row.remove());
+
+            // 시간 행 생성
+            HOURS.forEach(hour => {
+                const row = document.createElement('div');
+                row.className = 'timetable-row';
+
+                // 시간 셀
+                const timeCell = document.createElement('div');
+                timeCell.className = 'timetable-cell time';
+                timeCell.textContent = `${hour}:00`;
+                timeCell.dataset.hour = hour;
+                timeCell.title = '이 시간대 전체 선택';
+                timeCell.addEventListener('click', () => toggleRow(hour));
+                row.appendChild(timeCell);
+
+                // 요일별 셀
+                DAYS.forEach((day, dayIndex) => {
+                    const cell = document.createElement('div');
+                    cell.className = 'timetable-cell time-slot';
+                    cell.dataset.day = dayIndex;
+                    cell.dataset.hour = hour;
+                    
+                    cell.addEventListener('click', () => toggleTimeSlot(dayIndex, hour));
+
+                    row.appendChild(cell);
+                });
+
+                timetable.appendChild(row);
+            });
+        }
+
+        function toggleTimeSlot(dayIndex, hour) {
+            const slotId = `${dayIndex}-${hour}`;
+            const cell = document.querySelector(`.timetable-cell.time-slot[data-day="${dayIndex}"][data-hour="${hour}"]`);
+            if (!cell) return;
+
+            if (selectedTimeSlots.has(slotId)) {
+                selectedTimeSlots.delete(slotId);
+                cell.classList.remove('selected');
+            } else {
+                selectedTimeSlots.add(slotId);
+                cell.classList.add('selected');
+            }
+        }
+
+        function toggleRow(hour) {
+            const rowSlotIds = DAYS.map((_, dayIndex) => `${dayIndex}-${hour}`);
+            const allSelected = rowSlotIds.every(slotId => selectedTimeSlots.has(slotId));
+
+            rowSlotIds.forEach(slotId => {
+                const [dayIndex, hourValue] = slotId.split('-').map(Number);
+                const cell = document.querySelector(`.timetable-cell.time-slot[data-day="${dayIndex}"][data-hour="${hourValue}"]`);
+                if (!cell) return;
+
+                if (allSelected) {
+                    selectedTimeSlots.delete(slotId);
+                    cell.classList.remove('selected');
+                } else {
+                    selectedTimeSlots.add(slotId);
+                    cell.classList.add('selected');
+                }
+            });
+        }
+
+        function toggleColumn(dayIndex) {
+            const columnSlotIds = HOURS.map(hour => `${dayIndex}-${hour}`);
+            const allSelected = columnSlotIds.every(slotId => selectedTimeSlots.has(slotId));
+
+            columnSlotIds.forEach(slotId => {
+                const [day, hourValue] = slotId.split('-').map(Number);
+                const cell = document.querySelector(`.timetable-cell.time-slot[data-day="${day}"][data-hour="${hourValue}"]`);
+                if (!cell) return;
+
+                if (allSelected) {
+                    selectedTimeSlots.delete(slotId);
+                    cell.classList.remove('selected');
+                } else {
+                    selectedTimeSlots.add(slotId);
+                    cell.classList.add('selected');
+                }
+            });
+        }
+
+        function toggleTimeTableModal() {
+            if (document.getElementById('hasPreferredTime').checked) {
+                document.getElementById('timetable-modal').classList.add('active');
+            }
+        }
+
+        function closeTimeTableModal() {
+            document.getElementById('timetable-modal').classList.remove('active');
+        }
+
+        function clearPreferredTimeSelection() {
+            selectedTimeSlots.clear();
+            formData.preferredTimetable = [];
+            document.querySelectorAll('.timetable-cell.time-slot').forEach(cell => {
+                cell.classList.remove('selected');
+            });
+        }
+
+        function confirmTimeTable() {
+            syncPreferredTimetableFromSelection();
+            document.getElementById('timetable-modal').classList.remove('active');
+            showToast(`${selectedTimeSlots.size}개의 시간대가 선택되었습니다.`, 'success');
+        }
+
+        // ===== FORM HANDLERS =====
+        function handleCancel() {
+            if (document.getElementById('title').value.trim() || 
+                document.getElementById('recruitCount').value ||
+                document.getElementById('deadline').value ||
+                document.getElementById('workLocation').value.trim() ||
+                document.getElementById('workPeriod').value.trim() ||
+                document.getElementById('description').value.trim()) {
+                
+                if (confirm('작성 중인 내용이 저장되지 않습니다. 정말 취소하시겠습니까?')) {
+                    window.location.href = '교직원main.html';
+                }
+            } else {
+                window.location.href = '교직원main.html';
+            }
+        }
+
+        async function handlePublish() {
+            syncFormDataFromInputs();
+            if (!validatePublish()) return;
+
+            const publishBtn = document.getElementById('publish-btn');
+            const originalButtonText = publishBtn.textContent;
+            publishBtn.disabled = true;
+            publishBtn.textContent = '게시 중...';
+
+            const deadlineDate = parseDeadline(formData.deadline);
+            const now = new Date().toISOString();
+            const baseData = {
+                title: formData.title,
+                recruitCount: formData.recruitCount,
+                deadline: formData.deadline,
+                workLocation: formData.workLocation,
+                workPeriod: formData.workPeriod,
+                description: formData.description,
+                isFirstCome: formData.isFirstCome,
+                hasPreferredTime: formData.hasPreferredTime,
+                preferredTimetable: formData.preferredTimetable,
+                department: staffEmail,
+                departmentName: departmentMap[staffEmail] || '관리자',
+                createdBy: staffEmail,
+                status: 'recruiting',
+                isClosed: false,
+                isActive: true,
+                applications: 0
+            };
+
+            let savedToFirebase = false;
+            try {
+                const writeTimeout = new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error('TIMEOUT')), 30000)
+                );
+                await Promise.race([
+                    db.collection('announcements').add({
+                        ...baseData,
+                        deadlineAt: firebase.firestore.Timestamp.fromDate(deadlineDate),
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    }),
+                    writeTimeout
+                ]);
+                savedToFirebase = true;
+            } catch (e) {
+                console.warn('Firebase 저장 실패, 로컬 저장소로 전환:', e.message);
+            }
+
+            if (!savedToFirebase) {
+                try {
+                    const localList = JSON.parse(localStorage.getItem('local_announcements') || '[]');
+                    localList.unshift({
+                        ...baseData,
+                        deadlineAt: deadlineDate.toISOString(),
+                        createdAt: now,
+                        updatedAt: now,
+                        id: 'local_' + Date.now(),
+                        _source: 'local'
+                    });
+                    localStorage.setItem('local_announcements', JSON.stringify(localList));
+                } catch (localErr) {
+                    publishBtn.disabled = false;
+                    publishBtn.textContent = originalButtonText;
+                    showToast('공고 저장에 실패했습니다.', 'error');
+                    return;
+                }
+            }
+
+            showToast('공고가 게시되었습니다. 잠시 후 공고목록으로 이동합니다.', 'success');
+            setTimeout(() => { window.location.href = './공고목록.html'; }, 1200);
+        }
+        
+
+        function validatePublish() {
+            syncFormDataFromInputs();
+            const required = [
+                { value: formData.title, name: '공고제목' },
+                { value: formData.recruitCount > 0 ? formData.recruitCount : '', name: '모집인원' },
+                { value: formData.deadline, name: '마감일자' },
+                { value: formData.workLocation, name: '근무지' },
+                { value: formData.description, name: '상세 모집 내용' }
+            ];
+
+            for (let field of required) {
+                if (!field.value || field.value.toString().trim() === '') {
+                    showToast(`${field.name}을(를) 입력해주세요.`, 'error');
+                    return false;
+                }
+            }
+
+            // 마감일자 검증 (과거 날짜 체크)
+            const deadlineDate = parseDeadline(formData.deadline);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            
+            if (isNaN(deadlineDate.getTime())) {
+                showToast('마감일자 형식이 올바르지 않습니다. YYYY-MM-DD로 입력해주세요.', 'error');
+                return false;
+            }
+
+            if (deadlineDate < today) {
+                showToast('마감일자는 오늘 이후여야 합니다.', 'error');
+                return false;
+            }
+
+            return true;
+        }
+
+        function formatDisplayDate(dateString) {
+            if (!dateString) return '';
+            const match = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(dateString);
+            if (!match) return dateString.replace(/-/g, '/');
+            const [, year, month, day] = match;
+            return `${year}/${month}/${day}`;
+        }
+
+        function parseDeadline(dateString) {
+            if (!dateString) return new Date('');
+            const shortMatch = /^([0-9]{2})-([0-9]{2})-([0-9]{2})$/;
+            const fullMatch = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
+
+            if (shortMatch.test(dateString)) {
+                const [, year, month, day] = shortMatch.exec(dateString);
+                return new Date(`20${year}-${month}-${day}`);
+            }
+            if (fullMatch.test(dateString)) {
+                return new Date(dateString);
+            }
+            return new Date(dateString);
+        }
+
+        function handleLogout() {
+            if (confirm('로그아웃하시겠습니까?')) {
+                sessionStorage.removeItem('adminStaffEmail');
+                sessionStorage.removeItem('adminInitialPasswordModal');
+                window.location.href = '교직원로그인.html';
+            }
+        }
+
+        // ===== TOAST MESSAGE =====
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.animation = 'slideOut 0.3s ease forwards';
+                setTimeout(() => {
+                    document.body.removeChild(toast);
+                }, 300);
+            }, 4500);
+        }
+
+        // Slide out animation
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideOut {
+                to {
+                    transform: translateX(400px);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+
+        // ===== MODAL OVERLAY CLICK =====
+        document.getElementById('timetable-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'timetable-modal') {
+                closeTimeTableModal();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>지원자 관리 - 숙명여대 근로장학 선발 시스템</title>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Noto Sans KR', Inter, system-ui, sans-serif;
+            background: #f1f5f9;
+            color: #334155;
+            min-height: 100vh;
+        }
+
+        /* ── HEADER ── */
+        .site-header {
+            background: linear-gradient(135deg, #002244 0%, #003366 100%);
+            color: #fff;
+            padding: 16px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0,34,68,.18);
+        }
+        .site-header h1 {
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: .4px;
+            cursor: pointer;
+            user-select: none;
+            transition: opacity .18s;
+        }
+        .site-header h1:hover { opacity: .82; }
+        .header-right { display: flex; align-items: center; gap: 16px; }
+        .dept-tag { background: rgba(255,255,255,.12); border-radius: 999px; padding: 5px 14px; font-size: 13px; color: #dbeafe; }
+        .logout-btn {
+            background: rgba(255,255,255,.14);
+            border: 1px solid rgba(255,255,255,.22);
+            color: #fff;
+            padding: 7px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background .18s;
+        }
+        .logout-btn:hover { background: rgba(255,255,255,.24); }
+
+        /* ── PAGE SHELL ── */
+        .page-wrap { max-width: 1280px; margin: 0 auto; padding: 28px 24px; }
+
+        .page-eyebrow { font-size: 12px; font-weight: 700; color: #1763a6; letter-spacing: .6px; text-transform: uppercase; margin-bottom: 4px; }
+        .page-title   { font-size: 26px; font-weight: 900; color: #0f172a; margin-bottom: 24px; }
+
+        /* ── SUMMARY CARDS ── */
+        .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+        .summary-card { background: #fff; border: 1px solid #d8e8f8; border-radius: 12px; padding: 14px 18px; }
+        .summary-card .label { font-size: 13px; color: #64748b; }
+        .summary-card .value { font-size: 22px; font-weight: 900; color: #003366; margin-top: 4px; }
+
+        /* ── FILTER BAR ── */
+        .filter-bar {
+            background: #fff;
+            border: 1px solid #cfe3f8;
+            border-radius: 14px;
+            padding: 16px 20px;
+            margin-bottom: 16px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .filter-left  { display: flex; flex-wrap: wrap; gap: 10px; }
+
+        /* dropdown */
+        .dropdown { position: relative; }
+        .dropdown-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            min-width: 240px;
+            padding: 9px 14px;
+            border: 1px solid #b8d6f2;
+            border-radius: 10px;
+            background: #f8fbff;
+            font-size: 13px;
+            font-weight: 600;
+            color: #003366;
+            cursor: pointer;
+            transition: border-color .18s;
+            white-space: nowrap;
+        }
+        .dropdown-btn:hover { border-color: #003366; }
+        .dropdown-btn .arrow { font-size: 10px; transition: transform .2s; }
+        .dropdown-btn.open .arrow { transform: rotate(180deg); }
+
+        .dropdown-panel {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            min-width: 100%;
+            max-height: 280px;
+            overflow-y: auto;
+            background: #fff;
+            border: 1px solid #cfe3f8;
+            border-radius: 12px;
+            padding: 8px;
+            box-shadow: 0 8px 32px rgba(0,51,102,.12);
+            z-index: 50;
+        }
+        .dropdown-panel.open { display: block; }
+
+        .dropdown-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            color: #334155;
+            user-select: none;
+            transition: background .15s;
+        }
+        .dropdown-item:hover { background: #eff6ff; }
+        .dropdown-item input[type="checkbox"] {
+            width: 15px; height: 15px;
+            accent-color: #003366;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+        .dropdown-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        /* score sort toggle */
+        .score-toggle {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 14px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            background: #f8fafc;
+            font-size: 13px;
+            font-weight: 600;
+            color: #475569;
+            cursor: pointer;
+            user-select: none;
+            transition: border-color .18s, background .18s;
+        }
+        .score-toggle.active { border-color: #003366; background: #eff6ff; color: #003366; }
+        .score-toggle input { width: 15px; height: 15px; accent-color: #003366; cursor: pointer; }
+
+        /* ── TABLE CONTAINER ── */
+        .table-card {
+            background: #fff;
+            border: 1px solid #cfe3f8;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,51,102,.06);
+        }
+        .table-scroll { overflow-x: auto; }
+
+        /* ── TABLE ROWS (flex hybrid) ── */
+        .tbl-head, .tbl-row {
+            display: flex;
+            align-items: stretch;
+            min-width: 880px;
+        }
+        .tbl-head {
+            background: #eff6ff;
+            border-bottom: 2px solid #cfe3f8;
+        }
+        .tbl-head > div {
+            padding: 12px 14px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .5px;
+            color: #003366;
+        }
+        .tbl-row {
+            border-bottom: 1px solid #e2e8f0;
+            transition: background .14s;
+            min-height: 68px;
+        }
+        .tbl-row:hover { background: #f8fafc; }
+        .tbl-row.unread { background: #fefce8; }
+        .tbl-row.unread:hover { background: #fef9c3; }
+        .tbl-row > div {
+            padding: 12px 14px;
+            font-size: 13px;
+            color: #334155;
+            display: flex;
+            align-items: center;
+        }
+
+        /* Column widths: flex hybrid */
+        .col-title  { flex: 1; min-width: 0; /* required for ellipsis */ }
+        .col-read   { width: 96px;  flex-shrink: 0; justify-content: center; }
+        .col-status { width: 110px; flex-shrink: 0; justify-content: center; }
+        .col-score  { width: 140px; flex-shrink: 0; justify-content: center; }
+        .col-person { width: 160px; flex-shrink: 0; }
+        .col-action { width: 108px; flex-shrink: 0; justify-content: center; }
+
+        /* Title ellipsis */
+        .title-main {
+            font-weight: 700;
+            color: #0f172a;
+            font-size: 13px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            display: block;
+        }
+        .title-sub  { font-size: 11px; color: #94a3b8; margin-top: 2px; display: block; }
+
+        /* ── BADGES ── */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .badge-unread  { background: #fee2e2; color: #b91c1c; }
+        .badge-read    { background: #ede9fe; color: #5b21b6; }
+        .badge-pending  { background: #fef3c7; color: #92400e; }
+        .badge-accepted { background: #dcfce7; color: #14532d; }
+        .badge-rejected { background: #ffe4e6; color: #9f1239; }
+
+        .score-value { font-weight: 800; color: #003366; font-size: 15px; }
+        .score-max   { font-size: 11px; color: #94a3b8; font-weight: 600; }
+        .score-dash  { color: #cbd5e1; }
+
+        .person-name { font-weight: 700; color: #0f172a; font-size: 13px; }
+        .person-id   { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+        .view-btn {
+            background: #003366;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            padding: 7px 14px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background .18s;
+            white-space: nowrap;
+        }
+        .view-btn:hover { background: #001f3d; }
+
+        /* ── EMPTY / LOADING ── */
+        .state-row {
+            padding: 56px 24px;
+            text-align: center;
+            font-size: 14px;
+            color: #94a3b8;
+            min-width: 880px;
+        }
+        .state-row.error { color: #ef4444; }
+        .spinner {
+            width: 32px; height: 32px;
+            border: 4px solid #e2e8f0;
+            border-top-color: #003366;
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+            margin: 0 auto 12px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── PAGINATION ── */
+        .pagination-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 14px 20px;
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+        }
+        .page-info { font-size: 13px; color: #64748b; }
+        .page-btns { display: flex; gap: 8px; }
+        .page-btn {
+            padding: 8px 18px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            background: #fff;
+            font-size: 13px;
+            font-weight: 700;
+            color: #334155;
+            cursor: pointer;
+            transition: all .18s;
+        }
+        .page-btn:hover:not(:disabled) { background: #eff6ff; border-color: #003366; color: #003366; }
+        .page-btn:disabled { background: #f1f5f9; color: #94a3b8; cursor: not-allowed; }
+
+        /* ── RESPONSIVE ── */
+        @media (max-width: 768px) {
+            .page-wrap { padding: 20px 14px; }
+            .summary-grid { grid-template-columns: 1fr 1fr; }
+            .filter-bar { padding: 14px 16px; }
+            .dropdown-btn { min-width: 0; width: 100%; }
+            .site-header { padding: 14px 16px; }
+            .site-header h1 { font-size: 14px; }
+        }
+        @media (max-width: 480px) {
+            .summary-grid { grid-template-columns: 1fr; }
+            .header-right { gap: 10px; }
+            .dept-tag { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header class="site-header">
+    <h1 onclick="window.location.href='교직원main.html'" title="교직원 메인으로 이동">
+        숙명여대 근로장학 선발 시스템 (교직원)
+    </h1>
+    <div class="header-right">
+        <span class="dept-tag" id="dept-label">장학팀</span>
+        <button class="logout-btn" onclick="handleLogout()">로그아웃</button>
+    </div>
+</header>
+
+<!-- ── MAIN ── -->
+<div class="page-wrap">
+    <p class="page-eyebrow">Applicant Management</p>
+    <h2 class="page-title">지원자 관리</h2>
+
+    <!-- 요약 카드 -->
+    <div class="summary-grid">
+        <div class="summary-card">
+            <div class="label">활성 공고</div>
+            <div class="value" id="stat-active">-</div>
+        </div>
+        <div class="summary-card">
+            <div class="label">필터 적용 지원자</div>
+            <div class="value" id="stat-filtered">-</div>
+        </div>
+        <div class="summary-card">
+            <div class="label">페이지당 노출</div>
+            <div class="value" id="stat-rpp">-</div>
+        </div>
+    </div>
+
+    <!-- 필터 바 -->
+    <div class="filter-bar">
+        <div class="filter-left">
+            <!-- 공고 필터 -->
+            <div class="dropdown" id="annDropdown">
+                <button class="dropdown-btn" id="annBtn" onclick="toggleDropdown('annDropdown')">
+                    <span id="annLabel">☐ 공고 제목 별 필터: 전체 공고</span>
+                    <span class="arrow">▼</span>
+                </button>
+                <div class="dropdown-panel" id="annPanel">
+                    <div id="annList"><p style="padding:10px;font-size:13px;color:#94a3b8;">불러오는 중...</p></div>
+                </div>
+            </div>
+
+            <!-- 상태 필터 -->
+            <div class="dropdown" id="stDropdown">
+                <button class="dropdown-btn" id="stBtn" onclick="toggleDropdown('stDropdown')">
+                    <span id="stLabel">☐ 상태 별 필터: 전체 상태</span>
+                    <span class="arrow">▼</span>
+                </button>
+                <div class="dropdown-panel" id="stPanel">
+                    <label class="dropdown-item"><input type="checkbox" value="pending"  onchange="toggleStatus(this)"> <span>보류</span></label>
+                    <label class="dropdown-item"><input type="checkbox" value="accepted" onchange="toggleStatus(this)"> <span>합격</span></label>
+                    <label class="dropdown-item"><input type="checkbox" value="rejected" onchange="toggleStatus(this)"> <span>불합격</span></label>
+                </div>
+            </div>
+        </div>
+
+        <!-- 점수 정렬 토글 -->
+        <label class="score-toggle" id="scoreToggle">
+            <input type="checkbox" id="scoreCheck" onchange="toggleScoreSort(this.checked)">
+            <span>시간표 매칭 점수 높은 순</span>
+        </label>
+    </div>
+
+    <!-- 테이블 카드 -->
+    <div class="table-card">
+        <div class="table-scroll">
+            <!-- 헤더 -->
+            <div class="tbl-head">
+                <div class="col-title">공고 제목</div>
+                <div class="col-read">읽음 여부</div>
+                <div class="col-status">상태</div>
+                <div class="col-score">시간표 매칭 점수</div>
+                <div class="col-person">지원자명 (학번)</div>
+                <div class="col-action">지원서 보기</div>
+            </div>
+            <!-- 바디 -->
+            <div id="tbl-body">
+                <div class="state-row"><div class="spinner"></div>지원자 데이터를 불러오는 중입니다...</div>
+            </div>
+        </div>
+
+        <!-- 페이지네이션 -->
+        <div class="pagination-bar">
+            <span class="page-info" id="page-info">전체 0명 · 1 / 1 페이지</span>
+            <div class="page-btns">
+                <button class="page-btn" id="btn-prev" onclick="changePage(-1)" disabled>← 이전</button>
+                <button class="page-btn" id="btn-next" onclick="changePage(+1)" disabled>다음 →</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ── FIREBASE ──────────────────────────────────────────────
+const firebaseConfig = {
+    apiKey: 'AIzaSyA2GmvQsdcUOPCBYGJIZeAb_5jrPyGVDbw',
+    authDomain: 'websys-5c127.firebaseapp.com',
+    projectId: 'websys-5c127',
+    storageBucket: 'websys-5c127.firebasestorage.app',
+    messagingSenderId: '424465597614',
+    appId: '1:424465597614:web:e7b29828a05a38c97e593f'
+};
+try { firebase.initializeApp(firebaseConfig); } catch(e) {}
+const db = firebase.firestore();
+
+// ── CONSTANTS ─────────────────────────────────────────────
+const departmentMap = {
+    'scholarship@sookmyung.ac.kr': '장학팀',
+    'library@sookmyung.ac.kr': '중앙도서관',
+    'tesol@sookmyung.ac.kr': 'TESOL 행정실'
+};
+const STATUS_META = {
+    pending:  { label: '보류',   cls: 'badge-pending'  },
+    accepted: { label: '합격',   cls: 'badge-accepted' },
+    rejected: { label: '불합격', cls: 'badge-rejected' }
+};
+const ALL_STATUSES = ['pending', 'accepted', 'rejected'];
+
+// ── STATE ─────────────────────────────────────────────────
+const staffEmail = sessionStorage.getItem('adminStaffEmail') || 'scholarship@sookmyung.ac.kr';
+let announcements   = [];   // active announcements
+let applications    = [];   // raw application docs
+let filteredRows    = [];   // after filter + sort
+let selectedAnnIds  = new Set();
+let selectedStatuses = new Set(ALL_STATUSES);
+let sortByScore     = false;
+let currentPage     = 1;
+let unsubApplications = null;
+
+function getRowsPerPage() {
+    const w = window.innerWidth;
+    if (w >= 1280) return 10;
+    if (w >= 1024) return 8;
+    return 6;
+}
+let rowsPerPage = getRowsPerPage();
+
+// ── HELPERS ───────────────────────────────────────────────
+function esc(v) {
+    return String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function normalizeDate(v) {
+    if (!v) return null;
+    if (typeof v.toDate === 'function') return v.toDate();
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? null : d;
+}
+function normalizeDeadline(v) {
+    if (!v) return null;
+    if (typeof v.toDate === 'function') return v.toDate();
+    if (typeof v === 'string') {
+        const m4 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+        const m2 = /^(\d{2})-(\d{2})-(\d{2})$/.exec(v);
+        if (m4) return new Date(`${m4[1]}-${m4[2]}-${m4[3]}T23:59:59`);
+        if (m2) return new Date(`20${m2[1]}-${m2[2]}-${m2[3]}T23:59:59`);
+    }
+    return normalizeDate(v);
+}
+function isActive(ann) {
+    if (ann.isClosed || ann.closed || ann.status === 'closed' || ann.isActive === false) return false;
+    const dl = normalizeDeadline(ann.deadline ?? ann.deadlineAt ?? ann.endDate);
+    const today = new Date(); today.setHours(0,0,0,0);
+    return !dl || dl >= today;
+}
+function getStatus(item) { return item.selectionStatus ?? item.applicationStatus ?? item.status ?? 'pending'; }
+function isRead(item)    { return Boolean(item.read ?? item.isRead ?? item.viewedAt); }
+function getSubmittedAt(item) { return normalizeDate(item.submittedAt ?? item.createdAt ?? item.appliedAt) ?? new Date(0); }
+function getAvailableTT(item) {
+    // availableSlots가 지원서작성.html에서 저장하는 필드명
+    for (const key of ['availableSlots','availableTimetable','availableTimes','timetable','studentTimetable']) {
+        if (Array.isArray(item[key]) && item[key].length > 0) return item[key];
+    }
+    // schedule 2D boolean[7][10] 배열 → slot 객체로 변환
+    if (Array.isArray(item.schedule) && item.schedule.length === 7) {
+        const SLOT_HOURS = [9,10,11,12,13,14,15,16,17,18];
+        const slots = [];
+        item.schedule.forEach((row, di) => {
+            if (!Array.isArray(row)) return;
+            row.forEach((v, hi) => { if (v) slots.push({ dayIndex: di, hour: SLOT_HOURS[hi] }); });
+        });
+        if (slots.length > 0) return slots;
+    }
+    return [];
+}
+function normalizeSlot(s) {
+    if (s == null) return '';
+    if (typeof s === 'string' || typeof s === 'number') return String(s);
+    const day  = s.dayIndex ?? s.day ?? s.weekday ?? s.dayOfWeek;
+    const hour = s.hour ?? s.time ?? s.period ?? s.startHour;
+    return `${day}-${hour}`;
+}
+function calcScore(preferred, available) {
+    if (!preferred?.length || !available?.length) return 0;
+    const set = new Set(preferred.map(normalizeSlot));
+    return available.reduce((n, s) => n + (set.has(normalizeSlot(s)) ? 1 : 0), 0);
+}
+function formatDate(v) {
+    const d = normalizeDate(v);
+    if (!d) return '-';
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+// ── INIT ─────────────────────────────────────────────────
+document.getElementById('dept-label').textContent = departmentMap[staffEmail] || '관리자';
+document.getElementById('stat-rpp').textContent   = rowsPerPage + '행';
+
+window.addEventListener('resize', () => {
+    const newRPP = getRowsPerPage();
+    if (newRPP !== rowsPerPage) {
+        rowsPerPage = newRPP;
+        document.getElementById('stat-rpp').textContent = rowsPerPage + '행';
+        currentPage = 1;
+        renderTable();
+    }
+});
+
+// ── 로컬 공고 병합 헬퍼 (isDeleted 제외) ────────────────
+function mergeLocalAnnouncements(firebaseAnns) {
+    const localAll = JSON.parse(localStorage.getItem('local_announcements') || '[]');
+    const localMine = localAll.filter(a => a.department === staffEmail && !a.isDeleted);
+    const fbIds = new Set(firebaseAnns.map(a => a.id));
+    const onlyLocal = localMine.filter(a => !fbIds.has(a.id));
+    return [...firebaseAnns, ...onlyLocal].filter(a => !a.isDeleted);
+}
+
+// 로컬 지원서 병합 헬퍼 (isDeleted 제외)
+function mergeLocalApplications(firebaseApps) {
+    const localAll = JSON.parse(localStorage.getItem('local_applications') || '[]');
+    const localMine = localAll.filter(a => a.department === staffEmail && !a.isDeleted);
+    const fbIds = new Set(firebaseApps.map(a => a.id));
+    const onlyLocal = localMine.filter(a => !fbIds.has(a.id));
+    return [...firebaseApps, ...onlyLocal].filter(a => !a.isDeleted);
+}
+
+// ── LOAD DATA ─────────────────────────────────────────────
+async function loadData() {
+    showLoading();
+
+    // Firebase 공고 로드 시도 (실패해도 로컬로 보완)
+    let fbAnns = [];
+    try {
+        const annSnap = await db.collection('announcements')
+            .where('department', '==', staffEmail).get();
+        fbAnns = annSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch (e) {
+        console.warn('Firebase 공고 로드 실패, 로컬로 대체:', e.message);
+    }
+
+    // Firebase + 로컬 공고 병합 (중복 제거), 활성 공고 필터는 적용하지 않음
+    announcements = mergeLocalAnnouncements(fbAnns);
+
+    // URL 파라미터로 초기 필터 설정 (최초 1회)
+    const params = new URLSearchParams(window.location.search);
+    const routeId    = params.get('announcementId');
+    const routeTitle = params.get('announcementTitle');
+    const matchedIds = announcements
+        .filter(a => a.id === routeId || a.title === routeTitle)
+        .map(a => a.id);
+
+    selectedAnnIds = new Set(matchedIds.length ? matchedIds : announcements.map(a => a.id));
+
+    document.getElementById('stat-active').textContent = announcements.filter(isActive).length + '개';
+    buildAnnouncementFilter();
+    buildStatusFilter();
+
+    // 지원서 실시간 구독 시작 (Firebase + 로컬 통합)
+    startApplicationsListener();
+}
+
+// ── 지원서 실시간 구독 (Firebase + 로컬 통합) ─────────────
+function startApplicationsListener() {
+    if (unsubApplications) { unsubApplications(); unsubApplications = null; }
+
+    try {
+        unsubApplications = db.collection('applications')
+            .where('department', '==', staffEmail)
+            .onSnapshot(snap => {
+                const fbApps = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                // 로컬 지원서도 병합 (Firebase에 없는 것만)
+                applications = mergeLocalApplications(fbApps);
+                applyFilters();
+            }, err => {
+                console.warn('지원자 실시간 구독 실패:', err.message);
+                // 구독 실패 시 로컬 데이터로 폴백
+                loadLocalApplicationsOnly();
+            });
+    } catch(e) {
+        console.warn('onSnapshot 설정 실패:', e.message);
+        loadLocalApplicationsOnly();
+    }
+}
+
+function loadLocalApplicationsOnly() {
+    try {
+        const allLocalApps = JSON.parse(localStorage.getItem('local_applications') || '[]');
+        applications = allLocalApps.filter(a => a.department === staffEmail);
+    } catch(e) {
+        applications = [];
+    }
+    applyFilters();
+}
+
+function loadLocalFallback() {
+    // loadData()에서 Firebase 완전 실패 시 사용 (현재는 loadData가 자체적으로 로컬 병합)
+    const localAnns = JSON.parse(localStorage.getItem('local_announcements') || '[]')
+        .filter(a => a.department === staffEmail);
+    announcements = localAnns;
+    selectedAnnIds = new Set(announcements.map(a => a.id));
+
+    document.getElementById('stat-active').textContent = announcements.filter(isActive).length + '개';
+    buildAnnouncementFilter();
+    buildStatusFilter();
+    startApplicationsListener();
+}
+
+// ── FILTER BUILDERS ───────────────────────────────────────
+function buildAnnouncementFilter() {
+    const list = document.getElementById('annList');
+    if (!announcements.length) {
+        list.innerHTML = '<p style="padding:10px;font-size:13px;color:#94a3b8;">진행 중인 공고가 없습니다.</p>';
+        return;
+    }
+    list.innerHTML = announcements.map(a => `
+        <label class="dropdown-item">
+            <input type="checkbox" value="${esc(a.id)}"
+                ${selectedAnnIds.has(a.id) ? 'checked' : ''}
+                onchange="toggleAnnouncement(this)">
+            <span title="${esc(a.title)}">${esc(a.title)}</span>
+        </label>
+    `).join('');
+    updateAnnLabel();
+}
+
+function buildStatusFilter() {
+    document.querySelectorAll('#stPanel input[type=checkbox]').forEach(cb => {
+        cb.checked = selectedStatuses.has(cb.value);
+    });
+    updateStLabel();
+}
+
+// ── DROPDOWN TOGGLE ───────────────────────────────────────
+function toggleDropdown(id) {
+    const wrap  = document.getElementById(id);
+    const btn   = wrap.querySelector('.dropdown-btn');
+    const panel = wrap.querySelector('.dropdown-panel');
+    const isOpen = panel.classList.contains('open');
+    // close all first
+    document.querySelectorAll('.dropdown-panel.open').forEach(p => p.classList.remove('open'));
+    document.querySelectorAll('.dropdown-btn.open').forEach(b => b.classList.remove('open'));
+    if (!isOpen) { panel.classList.add('open'); btn.classList.add('open'); }
+}
+
+document.addEventListener('click', e => {
+    if (!e.target.closest('.dropdown')) {
+        document.querySelectorAll('.dropdown-panel.open').forEach(p => p.classList.remove('open'));
+        document.querySelectorAll('.dropdown-btn.open').forEach(b => b.classList.remove('open'));
+    }
+});
+
+// ── FILTER ACTIONS ────────────────────────────────────────
+function toggleAnnouncement(cb) {
+    if (cb.checked) selectedAnnIds.add(cb.value);
+    else selectedAnnIds.delete(cb.value);
+    updateAnnLabel();
+    currentPage = 1;
+    applyFilters();
+}
+
+function toggleStatus(cb) {
+    if (cb.checked) selectedStatuses.add(cb.value);
+    else selectedStatuses.delete(cb.value);
+    updateStLabel();
+    currentPage = 1;
+    applyFilters();
+}
+
+function toggleScoreSort(checked) {
+    sortByScore = checked;
+    document.getElementById('scoreToggle').classList.toggle('active', checked);
+    currentPage = 1;
+    applyFilters();
+}
+
+function updateAnnLabel() {
+    const total = announcements.length;
+    const sel   = selectedAnnIds.size;
+    document.getElementById('annLabel').textContent =
+        `☐ 공고 제목 별 필터: ${sel === total ? '전체 공고' : sel + '개 공고'}`;
+}
+function updateStLabel() {
+    const sel = selectedStatuses.size;
+    document.getElementById('stLabel').textContent =
+        `☐ 상태 별 필터: ${sel === ALL_STATUSES.length ? '전체 상태' : sel + '개 상태'}`;
+}
+
+// ── APPLY FILTERS + SORT ──────────────────────────────────
+function applyFilters() {
+    const annMap = new Map(announcements.map(a => [a.id, a]));
+
+    filteredRows = applications
+        .filter(item => selectedAnnIds.has(item.announcementId))
+        .filter(item => selectedStatuses.has(getStatus(item)))
+        .map(item => {
+            const ann = annMap.get(item.announcementId);
+            const preferred = ann?.preferredTimetable ?? [];
+            const hasPreferred = Array.isArray(preferred) && preferred.length > 0;
+            return {
+                ...item,
+                _read:     isRead(item),
+                _status:   getStatus(item),
+                _annTitle: ann?.title ?? item.announcementTitle ?? '제목 없는 공고',
+                _hasScore:  hasPreferred,
+                _score:     hasPreferred ? calcScore(preferred, getAvailableTT(item)) : 0,
+                _maxScore:  preferred.length,
+                _submittedAt: getSubmittedAt(item)
+            };
+        });
+
+    /*
+     * 정렬 계층:
+     *  1순위 그룹  : 미열람(🔴) vs 읽음(⚪) — 미열람 상단 고정
+     *  [sortByScore 활성 시 각 그룹 내부]
+     *  2순위       : _hasScore=true 먼저 (하이픈 항목은 그룹 최하단)
+     *  3순위       : 매칭 점수 높은 순
+     *  4순위       : 최신 지원 등록 순 (동점 및 하이픈 항목 모두 적용)
+     */
+    filteredRows.sort((a, b) => {
+        // 1순위: 미열람 그룹 분리 (unread=0, read=1 → unread first)
+        const readDiff = Number(a._read) - Number(b._read);
+        if (readDiff !== 0) return readDiff;
+
+        if (sortByScore) {
+            // 2순위: 점수 있는 항목(hasScore) 먼저, 하이픈('-') 항목 최하단
+            const hasScoreDiff = Number(b._hasScore) - Number(a._hasScore);
+            if (hasScoreDiff !== 0) return hasScoreDiff;
+
+            // 3순위: 점수 높은 순 (hasScore=false 끼리는 모두 0이므로 다음 기준으로 이동)
+            const scoreDiff = b._score - a._score;
+            if (scoreDiff !== 0) return scoreDiff;
+        }
+
+        // 4순위: 최신 지원 등록 순
+        return b._submittedAt - a._submittedAt;
+    });
+
+    document.getElementById('stat-filtered').textContent = filteredRows.length + '명';
+    renderTable();
+}
+
+// ── RENDER TABLE ──────────────────────────────────────────
+function renderTable() {
+    const body   = document.getElementById('tbl-body');
+    const total  = filteredRows.length;
+    const maxPage = Math.max(1, Math.ceil(total / rowsPerPage));
+    if (currentPage > maxPage) currentPage = maxPage;
+
+    const start = (currentPage - 1) * rowsPerPage;
+    const rows  = filteredRows.slice(start, start + rowsPerPage);
+
+    if (!rows.length) {
+        body.innerHTML = `<div class="state-row">${filteredRows.length === 0 ? '선택된 필터에 해당하는 지원자가 없습니다.' : '데이터가 없습니다.'}</div>`;
+    } else {
+        body.innerHTML = rows.map(item => {
+            const sm = STATUS_META[item._status] ?? STATUS_META.pending;
+            const name  = esc(item.applicantName ?? item.studentName ?? item.name ?? '이름 없음');
+            const sid   = esc(item.studentId ?? item.studentNumber ?? '-');
+            const score = item._hasScore
+                ? `<span class="score-value">${item._score}</span><span class="score-max">/${item._maxScore}</span>`
+                : `<span class="score-dash">—</span>`;
+            return `
+            <div class="tbl-row${item._read ? '' : ' unread'}" data-id="${esc(item.id)}">
+                <div class="col-title">
+                    <span class="title-main" title="${esc(item._annTitle)}">${esc(item._annTitle)}</span>
+                    <span class="title-sub">지원 등록일 ${formatDate(item._submittedAt)}</span>
+                </div>
+                <div class="col-read">
+                    <span class="badge ${item._read ? 'badge-read' : 'badge-unread'}">${item._read ? '🟣 읽음' : '🔴 미열람'}</span>
+                </div>
+                <div class="col-status">
+                    <span class="badge ${sm.cls}">${sm.label}</span>
+                </div>
+                <div class="col-score">${score}</div>
+                <div class="col-person">
+                    <div>
+                        <div class="person-name">${name}</div>
+                        <div class="person-id">${sid}</div>
+                    </div>
+                </div>
+                <div class="col-action">
+                    <button class="view-btn" onclick="viewApplication('${esc(item.id)}', this.closest('.tbl-row'))">보기</button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    // 페이지네이션
+    document.getElementById('page-info').textContent =
+        `전체 ${total}명 · ${currentPage} / ${maxPage} 페이지`;
+    document.getElementById('btn-prev').disabled = currentPage === 1;
+    document.getElementById('btn-next').disabled = currentPage === maxPage || total === 0;
+}
+
+// ── PAGE CHANGE ───────────────────────────────────────────
+function changePage(delta) {
+    const maxPage = Math.max(1, Math.ceil(filteredRows.length / rowsPerPage));
+    currentPage = Math.min(maxPage, Math.max(1, currentPage + delta));
+    renderTable();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ── VIEW APPLICATION ──────────────────────────────────────
+async function viewApplication(appId, rowEl) {
+    // 미열람이면 즉시 UI 업데이트 후 읽음 처리
+    const badgeEl = rowEl?.querySelector('.badge-unread');
+    if (badgeEl) {
+        badgeEl.classList.replace('badge-unread', 'badge-read');
+        badgeEl.textContent = '🟣 읽음';
+        rowEl.classList.remove('unread');
+        // state 업데이트
+        const item = filteredRows.find(r => r.id === appId);
+        if (item) item._read = true;
+        // Firestore 비동기 저장
+        db.collection('applications').doc(appId).update({
+            read: true, isRead: true,
+            viewedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(e => console.warn('읽음 저장 실패:', e.message));
+    }
+    window.location.href = `지원서열람.html?id=${encodeURIComponent(appId)}`;
+}
+
+// ── LOADING STATE ─────────────────────────────────────────
+function showLoading() {
+    document.getElementById('tbl-body').innerHTML =
+        '<div class="state-row"><div class="spinner"></div>지원자 데이터를 불러오는 중입니다...</div>';
+}
+
+// ── LOGOUT ────────────────────────────────────────────────
+function handleLogout() {
+    if (confirm('로그아웃하시겠습니까?')) {
+        sessionStorage.removeItem('adminStaffEmail');
+        sessionStorage.removeItem('adminInitialPasswordModal');
+        window.location.href = '교직원로그인.html';
+    }
+}
+
+// ── START ─────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', loadData);
+</script>
+</body>
+</html>

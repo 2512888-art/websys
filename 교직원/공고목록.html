@@ -1,0 +1,1054 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>공고 목록 - 숙명여대 근로장학 선발 시스템</title>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.4.0/firebase-firestore-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', 'Arial', sans-serif;
+            background-color: #edf2f7;
+            color: #334155;
+            line-height: 1.6;
+        }
+
+        .admin-header {
+            background: linear-gradient(135deg, #002244 0%, #003366 100%);
+            color: white;
+            padding: 18px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0, 51, 102, 0.16);
+        }
+
+        .header-title {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            user-select: none;
+            transition: opacity 0.2s ease;
+        }
+
+        
+        .header-title:hover {
+            opacity: 0.82;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .department-info {
+            font-size: 14px;
+            color: #dbeafe;
+        }
+
+        .logout-btn {
+            background-color: rgba(255, 255, 255, 0.15);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .logout-btn:hover {
+            background-color: rgba(255, 255, 255, 0.25);
+        }
+
+        .admin-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 32px 24px;
+        }
+
+        .page-header {
+            margin-bottom: 32px;
+        }
+
+        .page-title {
+            font-size: 28px;
+            font-weight: 900;
+            color: #0f172a;
+            margin-bottom: 8px;
+        }
+
+        .page-subtitle {
+            font-size: 14px;
+            color: #64748b;
+        }
+
+        .card {
+            background-color: #ffffff;
+            border: 1px solid #cfe3f8;
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 2px 8px rgba(0, 51, 102, 0.06);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 800;
+            color: #003366;
+        }
+
+        .action-btn {
+            background-color: #003366;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .action-btn:hover {
+            background-color: #001f3d;
+        }
+
+        .toolbar {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 16px;
+        }
+
+        .search-input {
+            width: min(100%, 360px);
+            border: 1px solid #b8d6f2;
+            border-radius: 12px;
+            padding: 11px 14px;
+            font-size: 14px;
+            color: #334155;
+            background-color: #f8fbff;
+            transition: all 0.2s ease;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #003366;
+            box-shadow: 0 0 0 3px rgba(0, 51, 102, 0.1);
+            background-color: #fff;
+        }
+
+        .list-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .list-header th {
+            padding: 14px 16px;
+            text-align: left;
+            font-size: 13px;
+            font-weight: 700;
+            color: #003366;
+            background-color: #eff6ff;
+            border-bottom: 1px solid #cfe3f8;
+            vertical-align: middle;
+        }
+
+        .list-header th.center-col {
+            text-align: center;
+        }
+
+        .list-row {
+            border-bottom: 1px solid #e2e8f0;
+            transition: background-color 0.15s ease;
+        }
+
+        .list-row:hover {
+            background-color: #f8fafc;
+        }
+
+        .list-row td {
+            padding: 14px 16px;
+            font-size: 14px;
+            color: #334155;
+            vertical-align: middle;
+        }
+
+        .list-row td.center-col {
+            text-align: center;
+        }
+
+        .fixed-col {
+            width: 140px;
+            white-space: nowrap;
+        }
+
+        .count-col {
+            width: 90px;
+            white-space: nowrap;
+        }
+
+        .title-link {
+            color: #0f172a;
+            font-weight: 700;
+            text-decoration: none;
+            display: inline-block;
+            max-width: 460px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            vertical-align: middle;
+        }
+
+        .title-link:hover {
+            color: #003366;
+            text-decoration: underline;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge-recruiting {
+            background-color: #e0e7ff;
+            color: #3730a3;
+        }
+
+        .badge-closed {
+            background-color: #f3f4f6;
+            color: #6b7280;
+        }
+
+        .manage-btn {
+            background-color: #003366;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .manage-btn:hover {
+            background-color: #001f3d;
+        }
+
+        .delete-btn {
+            background-color: #fff;
+            color: #dc2626;
+            border: 1px solid #fca5a5;
+            border-radius: 10px;
+            padding: 7px 11px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .delete-btn:hover {
+            background-color: #fee2e2;
+            border-color: #dc2626;
+        }
+
+        /* 삭제 확인 모달 */
+        .del-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .del-overlay.show { display: flex; }
+        .del-box {
+            background: #fff;
+            border-radius: 20px;
+            padding: 32px 28px 24px;
+            width: min(92%, 380px);
+            box-shadow: 0 20px 60px rgba(0,0,0,.25);
+            text-align: center;
+        }
+        .del-icon  { font-size: 40px; margin-bottom: 12px; }
+        .del-title { font-size: 17px; font-weight: 800; color: #0f172a; margin-bottom: 8px; }
+        .del-desc  { font-size: 13px; color: #64748b; line-height: 1.6; margin-bottom: 24px; }
+        .del-desc strong { color: #dc2626; }
+        .del-btns  { display: flex; gap: 10px; }
+        .del-ok  { flex: 1; padding: 12px; border-radius: 10px; background: #dc2626; color: #fff; border: none; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .18s; }
+        .del-ok:hover { background: #b91c1c; }
+        .del-cancel { flex: 1; padding: 12px; border-radius: 10px; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .18s; }
+        .del-cancel:hover { background: #e2e8f0; }
+
+        .empty-row td {
+            text-align: center;
+            padding: 24px;
+            color: #64748b;
+        }
+
+        .list-row.search-match {
+            background-color: #f0f7ff;
+        }
+
+        .list-row.search-match:hover {
+            background-color: #e0efff;
+        }
+
+        mark.search-highlight {
+            background-color: #fde68a;
+            color: #92400e;
+            border-radius: 3px;
+            padding: 0 2px;
+            font-weight: 700;
+        }
+
+        .dday-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .dday-closed { background-color: #f3f4f6; color: #6b7280; }
+        .dday-today  { background-color: #fee2e2; color: #dc2626; }
+        .dday-urgent { background-color: #fff7ed; color: #ea580c; }
+        .dday-normal { background-color: #eff6ff; color: #2563eb; }
+
+        .pagination {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            padding-top: 18px;
+            margin-top: 4px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .pagination-info {
+            font-size: 13px;
+            color: #64748b;
+        }
+
+        .pagination-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .page-btn {
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            background-color: #fff;
+            color: #334155;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .page-btn:hover:not(:disabled) {
+            background-color: #eff6ff;
+            border-color: #003366;
+            color: #003366;
+        }
+
+        .page-btn:disabled {
+            background-color: #f1f5f9;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        @media (max-width: 768px) {
+            .admin-container {
+                padding: 20px 16px;
+            }
+
+            .list-row td,
+            .list-header th {
+                padding: 12px 14px;
+                font-size: 13px;
+            }
+
+            .fixed-col {
+                width: auto;
+            }
+
+            .toolbar {
+                justify-content: stretch;
+            }
+
+            .search-input {
+                width: 100%;
+            }
+
+            .pagination {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .pagination-actions {
+                justify-content: space-between;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="admin-header">
+        <div class="header-title" onclick="window.location.href='교직원main.html'" title="교직원 메인으로 이동">숙명여대 근로장학 선발 시스템 (교직원)</div>
+        <div class="header-right">
+            <div class="department-info">부서: <span id="dept-name">장학팀</span></div>
+            <button class="logout-btn" onclick="handleLogout()">로그아웃</button>
+        </div>
+    </header>
+
+    <div class="admin-container">
+        <div class="page-header">
+            <h1 class="page-title">공고 목록</h1>
+            <p class="page-subtitle">작성된 공고를 확인하고 관리할 수 있습니다.</p>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <div class="card-title">내 부서 공고</div>
+                <button class="action-btn" onclick="goToCreateAnnouncement()">공고 작성하기</button>
+            </div>
+            <div class="toolbar">
+                <input
+                    type="search"
+                    id="title-search"
+                    class="search-input"
+                    placeholder="공고 제목 검색"
+                    aria-label="공고 제목 검색"
+                />
+            </div>
+            <table class="list-table">
+                <thead>
+                    <tr>
+                        <th>공고 제목</th>
+                        <th class="fixed-col center-col">등록일(수정일)</th>
+                        <th class="count-col center-col">지원자 수</th>
+                        <th class="fixed-col center-col">D-Day</th>
+                        <th class="fixed-col center-col">상태</th>
+                        <th class="fixed-col center-col">삭제</th>
+                    </tr>
+                </thead>
+                <tbody id="announcement-list">
+                    <tr class="empty-row">
+                        <td colspan="6">공고를 불러오는 중입니다...</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="pagination">
+                <div class="pagination-info" id="pagination-info">전체 0개 · 1 / 1 페이지</div>
+                <div class="pagination-actions">
+                    <button type="button" class="page-btn" id="prev-btn" onclick="prevPage()">← 이전</button>
+                    <button type="button" class="page-btn" id="next-btn" onclick="nextPage()">다음 →</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 삭제 확인 모달 -->
+    <div class="del-overlay" id="delete-modal">
+        <div class="del-box">
+            <div class="del-icon">🗑️</div>
+            <div class="del-title">공고를 삭제하시겠습니까?</div>
+            <div class="del-desc" id="delete-modal-desc">
+                삭제 시 해당 공고의 <strong>모든 지원서가 삭제</strong>되며,<br>
+                지원한 학생들에게 <strong>푸시 알림</strong>이 발송됩니다.<br>
+                이 작업은 되돌릴 수 없습니다.
+            </div>
+            <div class="del-btns">
+                <button class="del-ok" id="delete-confirm-btn" onclick="doDeleteAnnouncement()">삭제 확인</button>
+                <button class="del-cancel" onclick="closeDeleteModal()">취소</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ================================================================
+           세션·부서 설정
+           - staffEmail : sessionStorage의 adminStaffEmail을 읽어 현재 로그인한
+             교직원의 부서 이메일을 식별한다. 모든 Firestore 쿼리의 필터 기준.
+           - departmentMap : 이메일 → 한국어 부서명 변환 테이블
+        ================================================================ */
+        const staffEmail = sessionStorage.getItem('adminStaffEmail') || 'scholarship@sookmyung.ac.kr';
+        const departmentMap = {
+            'scholarship@sookmyung.ac.kr': '장학팀',
+            'library@sookmyung.ac.kr': '중앙도서관',
+            'tesol@sookmyung.ac.kr': 'TESOL 행정실',
+        };
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyA2GmvQsdcUOPCBYGJIZeAb_5jrPyGVDbw",
+            authDomain: "websys-5c127.firebaseapp.com",
+            projectId: "websys-5c127",
+            storageBucket: "websys-5c127.firebasestorage.app",
+            messagingSenderId: "424465597614",
+            appId: "1:424465597614:web:e7b29828a05a38c97e593f"
+        };
+
+        try {
+            firebase.initializeApp(firebaseConfig);
+        } catch (e) {
+            console.log('Firebase already initialized');
+        }
+
+        const db = firebase.firestore();
+
+        /* ================================================================
+           전역 상태 변수
+           - announcements        : Firebase + localStorage 병합 공고 목록
+           - filteredAnnouncements: 검색 필터 적용 후 목록
+           - appCountMap          : announcementId → 지원자 수 (실시간 갱신)
+           - unsubApps / unsubAnns: onSnapshot 구독 해제 함수 (재구독 시 이전 구독 해제)
+        ================================================================ */
+        const ITEMS_PER_PAGE = 8;
+        let announcements = [];
+        let filteredAnnouncements = [];
+        let currentPage = 1;
+        let searchKeyword = '';
+        let appCountMap = new Map(); // announcementId → 실제 제출 수
+        let unsubApps = null;
+        let unsubAnns = null;
+
+        // 삭제 모달 상태
+        let deleteData = null;
+
+        document.getElementById('dept-name').textContent = departmentMap[staffEmail] || '관리자';
+
+        /* 로그아웃: 세션 초기화 후 로그인 페이지 이동 */
+        function handleLogout() {
+            if (confirm('로그아웃하시겠습니까?')) {
+                sessionStorage.removeItem('adminStaffEmail');
+                sessionStorage.removeItem('adminInitialPasswordModal');
+                window.location.href = '교직원로그인.html';
+            }
+        }
+
+        function goToCreateAnnouncement() {
+            window.location.href = '공고작성.html';
+        }
+
+        /* ================================================================
+           날짜 파싱 유틸리티
+           - parseDateValue : Firestore Timestamp / 문자열 / Date 모두 처리
+           - parseDeadline  : YYYY-MM-DD / YY-MM-DD 두 형식 처리
+           - formatDate     : YY-MM-DD 형식 문자열 반환
+           - formatDateValue: createdAt·updatedAt 등 Timestamp 표시용
+        ================================================================ */
+        function parseDateValue(value) {
+            if (!value) return null;
+            if (typeof value.toDate === 'function') return value.toDate(); // Firestore Timestamp
+            const date = new Date(value);
+            return Number.isNaN(date.getTime()) ? null : date;
+        }
+
+        function parseDeadline(dateString) {
+            if (!dateString) return new Date('');
+            if (typeof dateString.toDate === 'function') return dateString.toDate();
+            const fullMatch  = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/; // YYYY-MM-DD
+            const shortMatch = /^([0-9]{2})-([0-9]{2})-([0-9]{2})$/; // YY-MM-DD
+            if (fullMatch.test(dateString)) return new Date(dateString);
+            if (shortMatch.test(dateString)) {
+                const [, year, month, day] = shortMatch.exec(dateString);
+                return new Date(`20${year}-${month}-${day}`);
+            }
+            return new Date(dateString);
+        }
+
+        /* YY-MM-DD 형식으로 날짜 반환 */
+        function formatDate(dateString) {
+            const date = parseDeadline(dateString);
+            if (Number.isNaN(date.getTime())) return '-';
+            const year  = String(date.getFullYear()).slice(-2);
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day   = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        /*
+         * D-Day 뱃지 HTML 반환
+         * - 마감(음수): 빨강 '마감' 뱃지
+         * - D-0: 파랑 'D-Day' 뱃지
+         * - D-7 이하: 주황 긴급 뱃지
+         * - 그 외: 초록 일반 뱃지
+         */
+        function getDDay(dateString) {
+            if (!dateString) return '-';
+            const deadline = parseDeadline(dateString);
+            if (Number.isNaN(deadline.getTime())) return '-';
+            deadline.setHours(0, 0, 0, 0);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const diff = Math.ceil((deadline - today) / (1000 * 60 * 60 * 24));
+            if (diff < 0)   return '<span class="dday-badge dday-closed">마감</span>';
+            if (diff === 0) return '<span class="dday-badge dday-today">D-Day</span>';
+            if (diff <= 7)  return `<span class="dday-badge dday-urgent">D-${diff}</span>`;
+            return `<span class="dday-badge dday-normal">D-${diff}</span>`;
+        }
+
+        function formatDateValue(value) {
+            const date = parseDateValue(value);
+            if (!date) return '-';
+            const year  = String(date.getFullYear()).slice(-2);
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day   = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        /* 등록일(수정일) 형식: "26-06-01 (26-06-10)" */
+        function formatCreatedUpdated(data) {
+            const created = formatDateValue(data.createdAt);
+            const updated = formatDateValue(data.updatedAt);
+            return `${created} (${updated})`;
+        }
+
+        /* 검색 키워드 하이라이트 — XSS 방지를 위해 HTML 이스케이프 후 <mark> 태그 삽입 */
+        function highlightKeyword(text, keyword) {
+            if (!keyword) return escapeHtml(text);
+            const escaped        = escapeHtml(text);
+            const escapedKeyword = escapeHtml(keyword);
+            const regex = new RegExp(`(${escapedKeyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+            return escaped.replace(regex, '<mark class="search-highlight">$1</mark>');
+        }
+
+        /* XSS 방지용 HTML 이스케이프 */
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        /*
+         * 공고별 지원자 수 반환
+         * 우선순위: appCountMap(실시간) > 공고 문서 카운터 필드(폴백)
+         */
+        function getApplicantCount(annId, data) {
+            if (appCountMap.has(annId)) return appCountMap.get(annId);
+            return data.applications ?? data.applicationCount ?? data.applicantCount ?? 0;
+        }
+
+        /*
+         * localStorage 순수 로컬 지원서 카운트를 map에 합산
+         *
+         * 배경: 지원서 제출 시 Firebase 저장에 성공하면 _source:'firebase_cache' 태그를
+         * 붙여 로컬에도 복사본을 저장한다. 이 복사본은 Firebase 쿼리 결과에 이미
+         * 포함되므로 중복 집계를 막기 위해 건너뛴다.
+         * firebase_cache 태그가 없는 것 = 오프라인 상태에서 제출된 순수 로컬 전용 지원서.
+         */
+        function mergeLocalCounts(map, annIdSet) {
+            try {
+                JSON.parse(localStorage.getItem('local_applications') || '[]')
+                    .forEach(app => {
+                        if (app._source === 'firebase_cache') return; // Firebase 결과와 중복 방지
+                        const aid = app.announcementId;
+                        if (aid && (!annIdSet || annIdSet.has(aid)))
+                            map.set(aid, (map.get(aid) || 0) + 1);
+                    });
+            } catch(e) {}
+        }
+
+        /*
+         * 지원자 수 실시간 리스너
+         *
+         * 핵심 설계: department 필터 대신 announcementId IN [...] 방식 사용.
+         * 이유: 일부 지원서는 공고 데이터 누락으로 department 필드가 빈 값('')으로
+         * 저장되어 department 필터 쿼리에서 누락될 수 있다.
+         * announcementId를 직접 필터링하면 이 문제를 우회할 수 있다.
+         *
+         * 처리 순서:
+         *   1) localStorage 로컬 지원서 즉시 반영 (UI 즉각 갱신)
+         *   2) Firebase onSnapshot 구독 → 실시간 카운트 갱신
+         *   3) Firebase 결과 + 로컬 지원서 병합
+         */
+        function startAppCountListener() {
+            if (unsubApps) { unsubApps(); unsubApps = null; }
+
+            const annIdSet = new Set(announcements.map(a => a.id));
+
+            /* localStorage 지원서 즉시 반영 */
+            const localMap = new Map();
+            mergeLocalCounts(localMap, annIdSet);
+            appCountMap = localMap;
+            renderAnnouncements();
+
+            /* local_ 접두사 ID는 Firestore에 존재하지 않으므로 Firebase 쿼리에서 제외 */
+            const fbIds = [...annIdSet].filter(id => !String(id).startsWith('local_')).slice(0, 30);
+            if (!fbIds.length) return; // Firebase 공고 없으면 구독 불필요
+
+            try {
+                unsubApps = db.collection('applications')
+                    .where('announcementId', 'in', fbIds)
+                    .onSnapshot(snap => {
+                        const map = new Map();
+                        snap.docs.forEach(doc => {
+                            const aid = doc.data().announcementId;
+                            if (aid) map.set(aid, (map.get(aid) || 0) + 1);
+                        });
+                        mergeLocalCounts(map, annIdSet); // 로컬 전용 지원서 합산
+                        appCountMap = map;
+                        renderAnnouncements();
+                    }, err => {
+                        console.warn('지원자 수 실시간 구독 실패:', err.message);
+                    });
+            } catch(e) {}
+        }
+
+        /*
+         * 공고 + 지원자 수 통합 실시간 리스너
+         *
+         * 초기화 흐름:
+         *   1) 기존 구독 해제
+         *   2) Firebase onSnapshot(공고) 구독
+         *   3) 공고 스냅샷 수신 → Firebase + localStorage 병합
+         *   4) startAppCountListener() 호출로 지원자 수 구독 시작
+         *
+         * Firebase 실패 시 localStorage 공고만 표시 (오프라인 지원).
+         */
+        function startListeners() {
+            if (unsubAnns) { unsubAnns(); unsubAnns = null; }
+            if (unsubApps) { unsubApps(); unsubApps = null; }
+
+            const tbody = document.getElementById('announcement-list');
+            tbody.innerHTML = '<tr class="empty-row"><td colspan="6">공고를 불러오는 중입니다...</td></tr>';
+
+            const localDocs = getLocalAnnouncements();
+
+            try {
+                unsubAnns = db.collection('announcements')
+                    .where('department', '==', staffEmail)
+                    .onSnapshot(snapshot => {
+                        const firebaseDocs = snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() }));
+                        announcements = mergeAnnouncements(firebaseDocs, localDocs);
+                        currentPage = 1;
+                        applyFilters();
+                        startAppCountListener(); // 공고 ID 확정 후 지원자 수 리스너 시작
+                    }, err => {
+                        console.warn('Firebase 공고 로드 실패, 로컬 데이터 사용:', err.message);
+                        announcements = localDocs;
+                        currentPage = 1;
+                        applyFilters();
+                        startAppCountListener();
+                    });
+            } catch(e) {
+                announcements = localDocs;
+                currentPage = 1;
+                applyFilters();
+                startAppCountListener();
+            }
+        }
+
+        /*
+         * 공고 마감 여부 판정
+         * 세 가지 조건 중 하나라도 해당하면 마감:
+         *   1) isClosed / closed 플래그가 true
+         *   2) status 필드가 'closed'
+         *   3) 마감일(deadline)이 오늘보다 이전
+         */
+        function isClosedAnnouncement(data) {
+            const deadlineDate = parseDeadline(data.deadline ?? data.deadlineAt ?? data.endDate);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            return data.isClosed ||
+                data.closed ||
+                data.status === 'closed' ||
+                (!Number.isNaN(deadlineDate.getTime()) && deadlineDate < today);
+        }
+
+        /* 최신 수정일 기준 정렬용 날짜 반환 (updatedAt → createdAt 순으로 폴백) */
+        function getSortDate(data) {
+            return parseDateValue(data.updatedAt) || parseDateValue(data.createdAt) || new Date(0);
+        }
+
+        /* 지원자 관리 페이지로 이동 (공고 ID·제목을 URL 파라미터로 전달) */
+        function goToApplicantManagement(id, title) {
+            const params = new URLSearchParams({
+                announcementId: id,
+                announcementTitle: title || ''
+            });
+            window.location.href = `지원자관리.html?${params.toString()}`;
+        }
+
+        /*
+         * 검색 관련성 점수 계산
+         * - 2점: 제목이 키워드로 시작 (접두어 일치)
+         * - 1점: 제목에 키워드 포함 (부분 일치)
+         * - 0점: 불일치
+         */
+        function getSearchScore(title, keyword) {
+            if (!keyword) return 0;
+            const t = String(title || '').toLowerCase();
+            if (t.startsWith(keyword)) return 2;
+            if (t.includes(keyword))   return 1;
+            return 0;
+        }
+
+        /*
+         * 검색 필터 적용 및 결과 정렬
+         * - 키워드 없음: 전체 목록 표시 (수정일 역순)
+         * - 키워드 있음: 관련성 점수 내림차순 정렬 후 표시
+         */
+        function applyFilters() {
+            const keyword = searchKeyword.trim().toLowerCase();
+            if (!keyword) {
+                filteredAnnouncements = announcements.slice();
+            } else {
+                filteredAnnouncements = announcements
+                    .slice()
+                    .sort((a, b) => {
+                        const sa = getSearchScore(a.data.title, keyword);
+                        const sb = getSearchScore(b.data.title, keyword);
+                        return sb - sa;
+                    });
+            }
+            const maxPage = Math.max(1, Math.ceil(filteredAnnouncements.length / ITEMS_PER_PAGE));
+            if (currentPage > maxPage) currentPage = maxPage;
+            renderAnnouncements();
+        }
+
+        /*
+         * 공고 목록 테이블 렌더링
+         * - 현재 페이지 슬라이스 추출
+         * - 마감 공고: '마감' 뱃지 표시 (지원자 관리 버튼 숨김)
+         * - 모집 중 공고: '지원자 관리' 버튼 표시
+         * - 검색 키워드 매칭 시 제목 하이라이트 및 행 강조 클래스 추가
+         */
+        function renderAnnouncements() {
+            const tbody      = document.getElementById('announcement-list');
+            const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+            const pageRows   = filteredAnnouncements.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+            const maxPage    = Math.max(1, Math.ceil(filteredAnnouncements.length / ITEMS_PER_PAGE));
+
+            if (pageRows.length === 0) {
+                tbody.innerHTML = `<tr class="empty-row"><td colspan="6">등록된 공고가 없습니다.</td></tr>`;
+            } else {
+                tbody.innerHTML = pageRows.map((item) => {
+                    const data         = item.data;
+                    const isClosed     = isClosedAnnouncement(data);
+                    const title        = data.title || '제목 없는 공고';
+                    const score        = getSearchScore(title, searchKeyword.trim().toLowerCase());
+                    const displayTitle = (searchKeyword && score > 0)
+                        ? highlightKeyword(title, searchKeyword.trim())
+                        : escapeHtml(title);
+                    const rowClass     = (searchKeyword && score > 0) ? 'list-row search-match' : 'list-row';
+
+                    /* 마감 공고는 상태 뱃지만, 모집 중은 관리 버튼 표시 */
+                    const statusContent = isClosed
+                        ? '<span class="status-badge badge-closed">마감</span>'
+                        : `<button type="button" class="manage-btn" onclick="goToApplicantManagement(decodeURIComponent('${encodeURIComponent(item.id)}'), decodeURIComponent('${encodeURIComponent(title)}'))">지원자 관리</button>`;
+
+                    return `
+                        <tr class="${rowClass}">
+                            <td>
+                                <a class="title-link" href="공고상세.html?id=${encodeURIComponent(item.id)}" title="${escapeHtml(title)}">
+                                    ${displayTitle}
+                                </a>
+                            </td>
+                            <td class="fixed-col center-col">${formatCreatedUpdated(data)}</td>
+                            <td class="count-col center-col">${getApplicantCount(item.id, data)}</td>
+                            <td class="fixed-col center-col">${getDDay(data.deadline ?? data.deadlineAt ?? data.endDate)}</td>
+                            <td class="fixed-col center-col">${statusContent}</td>
+                            <td class="fixed-col center-col">
+                                <button type="button" class="delete-btn"
+                                    onclick="openDeleteModal('${encodeURIComponent(item.id)}','${encodeURIComponent(title)}')">
+                                    🗑️ 삭제
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            /* 페이지네이션 정보 갱신 */
+            document.getElementById('pagination-info').textContent =
+                `전체 ${filteredAnnouncements.length}개 · ${currentPage} / ${maxPage} 페이지`;
+            document.getElementById('prev-btn').disabled = currentPage === 1;
+            document.getElementById('next-btn').disabled = currentPage === maxPage;
+        }
+
+        function prevPage() {
+            if (currentPage === 1) return;
+            currentPage -= 1;
+            renderAnnouncements();
+        }
+
+        function nextPage() {
+            const maxPage = Math.max(1, Math.ceil(filteredAnnouncements.length / ITEMS_PER_PAGE));
+            if (currentPage === maxPage) return;
+            currentPage += 1;
+            renderAnnouncements();
+        }
+
+        /* localStorage에서 현재 부서 공고 조회 (삭제된 항목 제외) */
+        function getLocalAnnouncements() {
+            return JSON.parse(localStorage.getItem('local_announcements') || '[]')
+                .filter((item) => item.department === staffEmail && !item.isDeleted)
+                .map((item) => ({ id: item.id, data: item }));
+        }
+
+        /*
+         * Firebase 공고 + localStorage 공고 병합 (중복 제거)
+         * - Firebase에 이미 있는 ID는 로컬 복사본을 제거
+         * - isDeleted 공고 제외
+         * - 수정일 기준 역순 정렬 (최신 공고 상단)
+         */
+        function mergeAnnouncements(firebaseDocs, localDocs) {
+            const firebaseIds = new Set(firebaseDocs.map((d) => d.id));
+            const uniqueLocal = localDocs.filter((d) => !firebaseIds.has(d.id));
+            return [...firebaseDocs, ...uniqueLocal]
+                .filter(item => !item.data.isDeleted)
+                .sort((a, b) => getSortDate(b.data) - getSortDate(a.data));
+        }
+
+        /* ── 삭제 모달 ── */
+        function openDeleteModal(encodedId, encodedTitle) {
+            deleteData = {
+                id:    decodeURIComponent(encodedId),
+                title: decodeURIComponent(encodedTitle)
+            };
+            document.getElementById('delete-modal-desc').innerHTML =
+                `<strong>"${escapeHtml(deleteData.title)}"</strong> 공고를 삭제합니다.<br>` +
+                `해당 공고의 <strong>모든 지원서가 삭제</strong>되고,<br>` +
+                `지원한 학생들에게 <strong>푸시 알림</strong>이 발송됩니다.<br>` +
+                `<br><strong style="color:#dc2626;">이 작업은 되돌릴 수 없습니다.</strong>`;
+            document.getElementById('delete-modal').classList.add('show');
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('delete-modal').classList.remove('show');
+            deleteData = null;
+        }
+
+        document.getElementById('delete-modal').addEventListener('click', e => {
+            if (e.target.id === 'delete-modal') closeDeleteModal();
+        });
+
+        /*
+         * 공고 삭제 처리
+         *  1) 공고 soft-delete (isDeleted: true)
+         *  2) 관련 지원서 전체 soft-delete
+         *  3) 지원한 학생 각각에게 알림 doc 생성
+         *  4) localStorage 동기 제거
+         */
+        async function doDeleteAnnouncement() {
+            if (!deleteData) return;
+            const { id: annId, title: annTitle } = deleteData;
+            closeDeleteModal();
+
+            const FS = firebase.firestore.FieldValue;
+            const isLocalAnn = String(annId).startsWith('local_');
+
+            try {
+                if (!isLocalAnn) {
+                    // Firebase에서 해당 공고의 모든 지원서 조회
+                    const appSnap = await db.collection('applications')
+                        .where('announcementId', '==', annId)
+                        .get();
+
+                    const batch = db.batch();
+
+                    // 공고 soft-delete
+                    batch.update(db.collection('announcements').doc(annId), {
+                        isDeleted: true,
+                        deletedAt: FS.serverTimestamp()
+                    });
+
+                    // 지원서 soft-delete + 학생 알림 생성
+                    const notifiedStudents = new Set();
+                    appSnap.docs.forEach(appDoc => {
+                        batch.update(appDoc.ref, {
+                            isDeleted: true,
+                            deletedAt: FS.serverTimestamp()
+                        });
+                        const data = appDoc.data();
+                        const studentId = data.studentId ?? data.applicantId ?? data.userId ?? data.studentEmail;
+                        if (studentId && !notifiedStudents.has(studentId)) {
+                            notifiedStudents.add(studentId);
+                            batch.set(db.collection('notifications').doc(), {
+                                recipientId:       studentId,
+                                type:              '공고삭제',
+                                message:           `"${annTitle}" 공고가 삭제되었습니다.`,
+                                announcementId:    annId,
+                                announcementTitle: annTitle,
+                                isRead:            false,
+                                createdAt:         FS.serverTimestamp()
+                            });
+                        }
+                    });
+
+                    await batch.commit();
+                }
+            } catch(e) {
+                alert('공고 삭제 중 오류가 발생했습니다: ' + e.message);
+                return;
+            }
+
+            // localStorage 제거
+            try {
+                const anns = JSON.parse(localStorage.getItem('local_announcements') || '[]');
+                localStorage.setItem('local_announcements',
+                    JSON.stringify(anns.filter(a => a.id !== annId)));
+            } catch(e) {}
+            try {
+                const apps = JSON.parse(localStorage.getItem('local_applications') || '[]');
+                localStorage.setItem('local_applications',
+                    JSON.stringify(apps.filter(a => a.announcementId !== annId)));
+            } catch(e) {}
+        }
+
+        /* 페이지 로드 시 검색 이벤트 바인딩 및 실시간 리스너 시작 */
+        document.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('title-search').addEventListener('input', (event) => {
+                searchKeyword = event.target.value;
+                currentPage = 1;
+                applyFilters();
+            });
+            startListeners();
+        });
+
+        /* bfcache(브라우저 뒤로가기 캐시) 복원 시 구독 재시작 — 최신 데이터 표시 보장 */
+        window.addEventListener('pageshow', e => {
+            if (e.persisted) startListeners();
+        });
+
+        /* 다른 탭에서 localStorage 변경 시 로컬 공고 반영 (Firebase 미연결 환경) */
+        window.addEventListener('storage', e => {
+            if (e.key === 'local_announcements' && !unsubAnns) {
+                announcements = getLocalAnnouncements();
+                filteredAnnouncements = announcements.slice();
+                currentPage = 1;
+                applyFilters();
+            }
+        });
+    </script>
+</body>
+</html>
