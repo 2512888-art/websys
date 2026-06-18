@@ -326,7 +326,7 @@ function getDDayBadge(deadline) {
     const diff = Math.ceil((dl - today) / 86400000);
     if (diff < 0)  return '<span class="badge badge-dday-closed">마감</span>';
     if (diff === 0) return '<span class="badge badge-dday-today">D-Day</span>';
-    if (diff <= 3)  return `<span class="badge badge-dday-urgent">D-${diff}</span>`;
+    if (diff <= 7)  return `<span class="badge badge-dday-urgent">D-${diff}</span>`;
     return `<span class="badge badge-dday-normal">D-${diff}</span>`;
 }
 function isClosed(data) {
@@ -750,5 +750,6 @@ document.addEventListener('DOMContentLoaded', () => {
     subscribeNotifications();
 });
 </script>
+<script src="pushNotif.js"></script>
 </body>
 </html>

@@ -357,6 +357,7 @@ let allAccepted  = [];
 let filteredList = [];
 let currentPage  = 1;
 let unsubApp     = null;
+let profileMap   = {};   // studentId → Student_Profile 데이터
 
 function getRPP() {
     const w = window.innerWidth;
@@ -467,21 +468,54 @@ async function startListeners() {
                     const localExtra = getLocalAcceptedApps(annId)
                         .filter(a => !fbIds.has(a.id) && a._source !== 'firebase_cache');
                     allAccepted = korSort([...fbApps, ...localExtra]);
-                    render();
+                    loadProfiles(allAccepted).then(render);
                 }, err => {
                     console.warn('합격자 실시간 수신 실패, 로컬 사용:', err.message);
                     allAccepted = korSort(getLocalAcceptedApps(annId));
-                    render();
+                    loadProfiles(allAccepted).then(render);
                 });
         } catch(e) {
             allAccepted = korSort(getLocalAcceptedApps(annId));
-            render();
+            loadProfiles(allAccepted).then(render);
         }
     } else {
         /* 로컬 공고 → localStorage 전용 */
         allAccepted = korSort(getLocalAcceptedApps(annId));
-        render();
+        loadProfiles(allAccepted).then(render);
     }
+}
+
+/* ═══════════════════════════════════════════════════════
+   학생 프로필 일괄 로드 (전화번호 등)
+   localStorage Student_Profile_<id> 우선 → Firebase Student_Profile 컬렉션
+═══════════════════════════════════════════════════════ */
+async function loadProfiles(apps) {
+    const ids = [...new Set(
+        apps.map(a => a.studentId ?? a.studentNumber).filter(Boolean)
+    )];
+    if (!ids.length) return;
+
+    const missing = [];
+    ids.forEach(id => {
+        try {
+            const cached = localStorage.getItem(`Student_Profile_${id}`);
+            if (cached) profileMap[id] = JSON.parse(cached);
+            else missing.push(id);
+        } catch(e) { missing.push(id); }
+    });
+
+    if (!missing.length) return;
+    try {
+        for (let i = 0; i < missing.length; i += 30) {
+            const chunk = missing.slice(i, i + 30);
+            const snap = await db.collection('Student_Profile')
+                .where('studentId', 'in', chunk).get();
+            snap.docs.forEach(doc => {
+                const data = doc.data();
+                if (data.studentId) profileMap[data.studentId] = data;
+            });
+        }
+    } catch(e) {}
 }
 
 function showError(msg) {
@@ -567,8 +601,9 @@ function renderTable() {
             const globalIdx = start + i + 1;
             const name      = app.studentName ?? app.applicantName ?? '-';
             const sid       = app.studentNumber ?? app.studentId ?? '-';
-            const phone     = app.phone ?? app.phoneNumber ?? app.tel ?? '-';
-            const major     = app.studentMajor ?? '-';
+            const profile   = profileMap[app.studentId ?? app.studentNumber] ?? {};
+            const phone     = profile.phone ?? app.phone ?? app.phoneNumber ?? app.tel ?? '-';
+            const major     = profile.major ?? app.studentMajor ?? '-';
 
             const archiveUrl = `지원서열람.html?id=${encodeURIComponent(app.id)}&mode=archive&from=${fromUrl}`;
 
@@ -665,5 +700,6 @@ window.addEventListener('pageshow', e => {
     }
 });
 </script>
+<script src="pushNotif.js"></script>
 </body>
 </html>

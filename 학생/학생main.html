@@ -265,7 +265,7 @@
     <!-- ■ LEFT: 모집 공고 & 지원 -->
     <div class="card" id="ann-card">
         <div class="card-header">
-            <span class="card-title">📋 모집 공고 &amp; 지원</span>
+            <span class="card-title">⭐ 관심 부서 공고</span>
             <div class="card-header-right">
                 <span class="card-meta" id="ann-meta">불러오는 중...</span>
                 <div class="card-plus-btn" onclick="window.location.href='./모집공고목록.html'" title="공고 전체 보기">+</div>
@@ -412,6 +412,9 @@ let annUnsub         = null; // Firestore onSnapshot unsubscribe (announcements 
 let _fbUnreadCount   = 0;    // Firestore 미읽음 카운트 (onSnapshot에서 갱신)
 let _seenAnnMap      = null; // Map<annId, updatedAt문자열> — 공고 변경 감지용 (null=초기화 전)
 let _seenNotifIds    = null; // Set<docId> — 최초 로드 시 알림 ID 기록, 이후 신규만 push 발송
+let applyAnnUnsub    = null; // 지원/임시저장 공고 구독 해제 함수
+let _seenApplyAnnMap = new Map(); // annId → { updatedAt, isClosed }
+let _lastWatchedAnnIds = '';      // 재구독 방지용 ID 비교 키
 
 // ── HELPERS ──────────────────────────────────────────────
 function esc(v) {
@@ -437,7 +440,7 @@ function getDDayBadge(deadline) {
     const diff = Math.ceil((dl - today) / 86400000);
     if (diff < 0)  return '<span class="badge badge-dday-closed">마감</span>';
     if (diff === 0) return '<span class="badge badge-dday-today">D-Day</span>';
-    if (diff <= 3)  return `<span class="badge badge-dday-urgent">D-${diff}</span>`;
+    if (diff <= 7)  return `<span class="badge badge-dday-urgent">D-${diff}</span>`;
     return `<span class="badge badge-dday-normal">D-${diff}</span>`;
 }
 function getStatusBadge(deadline, isClosed) {
@@ -638,19 +641,25 @@ async function loadAnnouncements() {
 }
 
 function renderAnnouncements() {
+    const favs    = getFavDepts();
+    const favList = favs.length
+        ? annAll.filter(({data}) => favs.includes(data.departmentName || data.department || ''))
+        : [];
     const rpp     = getAnnRPP();
-    const total   = annAll.length;
+    const total   = favList.length;
     const maxPage = Math.max(1, Math.ceil(total / rpp));
     if (annPage > maxPage) annPage = maxPage;
 
     const start = (annPage - 1) * rpp;
-    const rows  = annAll.slice(start, start + rpp);
+    const rows  = favList.slice(start, start + rpp);
     const body  = document.getElementById('ann-body');
 
-    document.getElementById('ann-meta').textContent = `전체 ${total}개`;
+    document.getElementById('ann-meta').textContent = total ? `전체 ${total}개` : '';
 
-    if (!rows.length) {
-        body.innerHTML = '<div class="empty-state">현재 모집 중인 공고가 없습니다.</div>';
+    if (!favs.length) {
+        body.innerHTML = '<div class="empty-state"><a href="./관심부서설정.html" style="color:#003366;font-weight:700;text-decoration:underline;">관심부서를 설정</a>하면<br>관련 공고가 여기에 표시됩니다.</div>';
+    } else if (!rows.length) {
+        body.innerHTML = '<div class="empty-state">관심 부서의 모집 중인 공고가 없습니다.</div>';
     } else {
         body.innerHTML = rows.map(({ id, data }) => `
             <div class="tbl-row" onclick="window.location.href='./모집공고지원.html?id=${esc(id)}'">
@@ -668,16 +677,19 @@ function renderAnnouncements() {
 
     // 페이지네이션
     const pagingEl  = document.getElementById('ann-paging');
-    const showPaging = total > rpp;
-    pagingEl.style.display = showPaging ? 'flex' : 'none';
+    pagingEl.style.display = total > rpp ? 'flex' : 'none';
     document.getElementById('ann-paging-info').textContent = `전체 ${total}개 · ${annPage} / ${maxPage} 페이지`;
     document.getElementById('ann-prev').disabled = annPage === 1;
     document.getElementById('ann-next').disabled = annPage === maxPage || total === 0;
 }
 
 function annChangePage(delta) {
-    const rpp = getAnnRPP();
-    const max = Math.max(1, Math.ceil(annAll.length / rpp));
+    const rpp  = getAnnRPP();
+    const favs = getFavDepts();
+    const list = favs.length
+        ? annAll.filter(({data}) => favs.includes(data.departmentName || data.department || ''))
+        : [];
+    const max = Math.max(1, Math.ceil(list.length / rpp));
     annPage = Math.min(max, Math.max(1, annPage + delta));
     renderAnnouncements();
     document.getElementById('ann-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -726,6 +738,8 @@ function subscribeApplications() {
         mainAppAll = all; // 전역 저장 → 취소 시 Draft 이관에 사용
         // 제출 지원서 + 임시저장 통합 마감임박 알림 생성
         generateDeadlineNotifications([...all, ...getDraftApps()]);
+        // 지원/임시저장 공고 수정·마감 실시간 구독 (ID 변경 시에만 재구독)
+        maybeSubscribeAppliedAnnUpdates();
         appMeta.textContent = `${all.length}건`;
         appBody.innerHTML = all.length
             ? all.map(app => renderAppRow(app)).join('')
@@ -1006,11 +1020,146 @@ function subscribeAnnUpdates() {
                     _seenAnnMap.set(doc.id, curUpd);
                 });
 
+                // 관심부서 공고 마감 감지: isClosed→true 로 쿼리 탈락 = 'removed'
+                snap.docChanges().forEach(change => {
+                    if (change.type !== 'removed') return;
+                    const data     = change.doc.data();
+                    const deptName = data.departmentName || '';
+                    if (!favs.includes(deptName)) return;
+                    const key = `close_fav_${change.doc.id}`;
+                    if (getLocalNotifs().find(n => n._key === key)) return;
+                    batch.push({
+                        id:               `lnotif_close_fav_${change.doc.id}`,
+                        _key:             key,
+                        type:             '관심부서마감',
+                        message:          `[관심부서 마감] ${deptName}의 "${data.title || '공고'}"이 마감되었습니다.`,
+                        announcementId:   change.doc.id,
+                        announcementTitle: data.title || '',
+                        isRead:           false,
+                        createdAt:        new Date().toISOString()
+                    });
+                    showBrowserNotif(`[관심부서 마감] ${deptName}`, `"${data.title || '공고'}"이 마감되었습니다.`);
+                });
+
                 if (batch.length) {
                     saveLocalNotifs([...batch, ...getLocalNotifs()]);
                     updateTotalBadge();
                 }
             }, err => console.warn('공고 실시간 구독 실패:', err.message));
+    } catch(e) {}
+}
+
+// ── 지원/임시저장 공고 실시간 수정·마감 감지 ─────────────────
+function maybeSubscribeAppliedAnnUpdates() {
+    const ids = [
+        ...mainAppAll.map(a => a.announcementId).filter(Boolean),
+        ...getDraftApps().map(d => d.announcementId).filter(Boolean)
+    ].filter(id => !String(id).startsWith('local_'));
+    const key = [...new Set(ids)].sort().join(',');
+    if (key === _lastWatchedAnnIds) return;
+    _lastWatchedAnnIds = key;
+    subscribeAppliedAnnUpdates(ids);
+}
+
+function subscribeAppliedAnnUpdates(annIdList) {
+    if (applyAnnUnsub) { applyAnnUnsub(); applyAnnUnsub = null; }
+    const uniqueIds = [...new Set(annIdList)].slice(0, 30);
+    if (!uniqueIds.length) return;
+
+    try {
+        applyAnnUnsub = db.collection('announcements')
+            .where(firebase.firestore.FieldPath.documentId(), 'in', uniqueIds)
+            .onSnapshot(snap => {
+                const batch       = [];
+                const favs        = getFavDepts();
+                const submittedIds = new Set(mainAppAll.map(a => a.announcementId).filter(Boolean));
+                const draftIds     = new Set(getDraftApps().map(d => d.announcementId).filter(Boolean));
+
+                snap.docs.forEach(doc => {
+                    const data      = doc.data();
+                    const curUpd    = String(data.updatedAt ?? '');
+                    const curClosed = Boolean(data.isClosed);
+                    const title     = data.title || '공고';
+                    const deptName  = data.departmentName || '';
+                    const isFav     = favs.includes(deptName);
+                    const prev      = _seenApplyAnnMap.get(doc.id);
+
+                    if (prev !== undefined) {
+                        const { updatedAt: prevUpd, isClosed: prevClosed } = prev;
+
+                        // ① 마감 전환 감지
+                        if (!prevClosed && curClosed) {
+                            if (submittedIds.has(doc.id)) {
+                                const key = `close_applied_${doc.id}`;
+                                if (!getLocalNotifs().find(n => n._key === key)) {
+                                    batch.push({
+                                        id:               `lnotif_close_applied_${doc.id}`,
+                                        _key:             key,
+                                        type:             '지원공고마감',
+                                        message:          `[공고 마감] 지원하신 "${title}"이 마감되었습니다.`,
+                                        announcementId:   doc.id,
+                                        announcementTitle: title,
+                                        isRead:    false,
+                                        createdAt: new Date().toISOString()
+                                    });
+                                    showBrowserNotif('[공고 마감]', `지원하신 "${title}"이 마감되었습니다.`);
+                                }
+                            }
+                            if (draftIds.has(doc.id) && !submittedIds.has(doc.id)) {
+                                const key = `close_draft_${doc.id}`;
+                                if (!getLocalNotifs().find(n => n._key === key)) {
+                                    batch.push({
+                                        id:               `lnotif_close_draft_${doc.id}`,
+                                        _key:             key,
+                                        type:             '임시저장마감',
+                                        message:          `[공고 마감] 임시저장한 "${title}"이 마감되었습니다.`,
+                                        announcementId:   doc.id,
+                                        announcementTitle: title,
+                                        isRead:    false,
+                                        createdAt: new Date().toISOString()
+                                    });
+                                    showBrowserNotif('[공고 마감]', `임시저장한 "${title}"이 마감되었습니다.`);
+                                }
+                            }
+                        }
+
+                        // ② 수정 감지 (관심부서는 subscribeAnnUpdates에서 처리 → 중복 방지)
+                        if (!curClosed && !isFav && prevUpd !== '' && curUpd !== '' && prevUpd !== curUpd) {
+                            if (submittedIds.has(doc.id)) {
+                                batch.push({
+                                    id:               `lnotif_upd_applied_${doc.id}_${Date.now()}`,
+                                    type:             '지원공고수정',
+                                    message:          `[공고 수정] 지원하신 "${title}"이 수정되었습니다.`,
+                                    announcementId:   doc.id,
+                                    announcementTitle: title,
+                                    isRead:    false,
+                                    createdAt: new Date().toISOString()
+                                });
+                                showBrowserNotif('[공고 수정]', `지원하신 "${title}"이 수정되었습니다.`);
+                            }
+                            if (draftIds.has(doc.id)) {
+                                batch.push({
+                                    id:               `lnotif_upd_draft_${doc.id}_${Date.now()}`,
+                                    type:             '임시저장수정',
+                                    message:          `[공고 수정] 임시저장한 "${title}"이 수정되었습니다.`,
+                                    announcementId:   doc.id,
+                                    announcementTitle: title,
+                                    isRead:    false,
+                                    createdAt: new Date().toISOString()
+                                });
+                                showBrowserNotif('[공고 수정]', `임시저장한 "${title}"이 수정되었습니다.`);
+                            }
+                        }
+                    }
+
+                    _seenApplyAnnMap.set(doc.id, { updatedAt: curUpd, isClosed: curClosed });
+                });
+
+                if (batch.length) {
+                    saveLocalNotifs([...batch, ...getLocalNotifs()]);
+                    updateTotalBadge();
+                }
+            }, err => console.warn('지원/임시저장 공고 구독 실패:', err.message));
     } catch(e) {}
 }
 
@@ -1043,9 +1192,10 @@ function closeLogoutModal() { document.getElementById('logout-modal').classList.
 
 function confirmLogout() {
     // 모든 실시간 구독 해제
-    if (notifUnsub) notifUnsub();
-    if (appUnsub)   appUnsub();
-    if (annUnsub)   annUnsub();
+    if (notifUnsub)    notifUnsub();
+    if (appUnsub)      appUnsub();
+    if (annUnsub)      annUnsub();
+    if (applyAnnUnsub) applyAnnUnsub();
     sessionStorage.removeItem('studentUser');
     window.location.href = './학생 로그인.html';
 }
@@ -1074,5 +1224,6 @@ document.addEventListener('DOMContentLoaded', () => {
     subscribeNotifications();
 });
 </script>
+<script src="pushNotif.js"></script>
 </body>
 </html>
